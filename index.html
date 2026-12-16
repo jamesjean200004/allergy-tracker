@@ -89,6 +89,16 @@ h3{font-size:16px;margin:18px 0 4px}
 .item button{min-height:44px;background:none;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:0 12px;font:inherit;font-size:14px;cursor:pointer}
 .empty{color:var(--soft);font-size:15px}
 .backup{background:var(--card);border-radius:14px;padding:14px;font-size:14px;color:var(--soft)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-bottom:10px}
+.photos:empty{display:none}
+.photos button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--line);cursor:pointer}
+.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.item .th{width:44px;height:44px;border-radius:10px;object-fit:cover;display:block}
+#lb{position:fixed;inset:0;background:rgba(5,12,20,.94);display:grid;grid-template-rows:minmax(0,1fr) auto;z-index:9;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#lb[hidden]{display:none}
+#lb img{width:100%;height:100%;object-fit:contain;min-height:0}
+#lb .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;color:#e8eef6;font-size:14px}
+#lb button{min-height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #4a5d75;background:none;color:#e8eef6;font:inherit;cursor:pointer}
 footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px;color:var(--soft);text-align:center}
 </style>
 </head>
@@ -109,6 +119,10 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
   </div>
   <div><span class="lbl">哪里痒 <span class="hint">可多选</span></span><div class="chips" id="sym"></div></div>
   <div><span class="lbl">用药</span><div class="chips" id="ctx"></div></div>
+  <div><span class="lbl">照片 <span class="hint">拍下痒的地方，只存在这台手机里</span></span>
+    <div class="photos" id="ph"></div>
+    <label class="btn small alt" style="display:inline-grid;place-items:center">拍照 / 选照片<input type="file" id="phin" accept="image/*" multiple hidden></label>
+    <span id="phst" class="hint"></span></div>
   <div><label class="lbl" for="note">备注 <span class="hint">可不填</span></label><textarea id="note" placeholder="例如：晚上最痒，换了新沐浴露…"></textarea></div>
   <div class="actions"><button class="btn" type="submit" id="save">保存今天</button><span id="status"></span></div>
   <div class="actions"><button type="button" class="link" id="pick">补记 / 修改其他日期</button>
@@ -143,10 +157,11 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
 <section><div class="wrap">
 <h2>备份</h2>
 <div class="backup">
-<p style="margin-top:0">记录只存在这台手机里。建议每个月备份一次，换手机或清理浏览器时可以恢复。</p>
+<p style="margin-top:0">记录和照片只存在这台手机里。建议每个月备份一次，换手机或清理浏览器时可以恢复。</p>
 <div class="actions"><button class="btn small alt" id="bk" type="button">备份文件</button><label class="btn small alt" style="display:inline-grid;place-items:center">恢复备份<input type="file" id="rs" accept=".json,application/json" hidden></label><span id="bkst"></span></div>
 </div>
 </div></section>
+<div id="lb" hidden><img id="lbimg" alt="过敏部位照片"><div class="bar"><button type="button" id="lbdel">删除这张</button><span id="lbcap"></span><button type="button" id="lbx">关闭</button></div></div>
 <footer>天气数据来自 Open-Meteo，打开时用手机网络自动获取。</footer>
 
 <script>
@@ -201,7 +216,7 @@ function header(){
 function fill(){
   const r=rows.find(x=>x.date===cur);
   level=r?lvOf(r):null;sym=new Set(r?.symptoms||[]);ctx=new Set(r?.context||[]);$("note").value=r?.note??"";
-  dirty=false;paint();
+  dirty=false;paint();$("phst").textContent="";showPhotos();
   $("save").textContent=cur===today()?(r?"更新今天":"保存今天"):(r?"更新这一天":"保存这一天");
   header();
 }
@@ -217,6 +232,42 @@ $("f").onsubmit=e=>{
   rows=rows.filter(x=>x.date!==cur).concat(rec);wr(K.days,rows);dirty=false;render();
   $("status").textContent="已保存 ✓";
 };
+
+// ---- 照片：存在手机的 IndexedDB 里（压缩到长边 1600px）----
+const PDB=new Promise(res=>{try{const r=indexedDB.open("allergy-photos",1);
+  r.onupgradeneeded=()=>{const st=r.result.createObjectStore("photos",{keyPath:"id"});st.createIndex("date","date")};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
+const P=req=>new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)});
+async function store(mode){const db=await PDB;if(!db)throw new Error("这个浏览器不能存照片");return db.transaction("photos",mode).objectStore("photos")}
+const photosOf=async d=>{try{return await P((await store("readonly")).index("date").getAll(d))}catch{return[]}};
+const allPhotos=async()=>{try{return await P((await store("readonly")).getAll())}catch{return[]}};
+const putPhoto=async rec=>P((await store("readwrite")).put(rec));
+const delPhoto=async id=>P((await store("readwrite")).delete(id));
+let pc={},urls=[],shown=[],lbi=-1,phTok=0;
+async function counts(){const c={};try{const st=await store("readonly");await new Promise((res,rej)=>{const q=st.index("date").openKeyCursor();
+  q.onsuccess=()=>{const k=q.result;if(!k)return res();c[k.key]=(c[k.key]||0)+1;k.continue()};q.onerror=()=>rej(q.error)})}catch{}pc=c}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error("压缩失败")),"image/jpeg",.82)};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("读不了这张图"))};im.src=u})}
+async function showPhotos(){
+  const tok=++phTok,list=(await photosOf(cur)).sort((a,b)=>a.createdAt<b.createdAt?-1:1);if(tok!==phTok)return;
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=list.map(p=>URL.createObjectURL(p.blob));shown=list;
+  $("ph").innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}" aria-label="查看照片 ${i+1}"><img src="${urls[i]}" alt=""></button>`).join("");
+}
+$("phin").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
+  $("phst").textContent="保存中…";
+  try{for(const f of fs){const blob=await shrink(f);await putPhoto({id:cur+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),date:cur,blob,createdAt:new Date().toISOString()})}
+    await counts();render();showPhotos();$("phst").textContent=`已存 ${fs.length} 张`}
+  catch(err){$("phst").textContent="没存上："+(err?.message||err)}};
+const openLb=i=>{lbi=i;$("lbimg").src=urls[i];$("lbcap").textContent=`${nice(shown[i].date)} · ${i+1}/${shown.length}`;$("lb").hidden=false};
+$("ph").onclick=e=>{const b=e.target.closest("button[data-i]");if(b)openLb(+b.dataset.i)};
+$("lbx").onclick=()=>{$("lb").hidden=true};
+$("lbdel").onclick=async()=>{const p=shown[lbi];if(!p)return;
+  if($("lbdel").dataset.sure!=="1"){$("lbdel").dataset.sure="1";$("lbdel").textContent="再点一次确认删除";return}
+  $("lbdel").dataset.sure="";$("lbdel").textContent="删除这张";await delPhoto(p.id);$("lb").hidden=true;await counts();await showPhotos();render()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("lb").hidden=true});
 
 // ---- 天气：用手机网络直接取 Open-Meteo ----
 function where(){
@@ -257,7 +308,7 @@ function render(){
   $("bands").innerHTML=hv.length?B.map(([n,lo,hi])=>bar(n,hv.filter(r=>hum(r)>=lo&&hum(r)<hi))).join(""):`<p class="empty">记录几天之后，这里会显示分组对比。</p>`;
   const rv=rows.filter(r=>wx[r.date]);
   $("rain").innerHTML=rv.length?bar("下雨 ≥1mm",rv.filter(r=>wx[r.date].rain_mm>=1))+bar("不下雨",rv.filter(r=>wx[r.date].rain_mm<1)):`<p class="empty">有天气数据的记录多了以后显示。</p>`;
-  $("list").innerHTML=rows.length?rows.map(r=>{const w=wx[r.date],l=lvOf(r);return `<div class="item"><div class="score${l?"":" z"}">${l}</div><div><b>${esc(nice(r.date))}</b> · ${LV[l]?.[0]??""} · 湿度 ${hum(r)==null?"–":esc(hum(r))+"%"}${w?` · 雨 ${esc(w.rain_mm)}mm`:""}<div class="meta">${esc([...(r.symptoms||[]),...(r.context||[])].join("、"))}${r.note?" — "+esc(r.note):""}</div></div><button type="button" data-e="${esc(r.date)}">改</button></div>`}).join(""):`<p class="empty">还没有记录。点上面的过敏程度，再点“保存今天”。</p>`;
+  $("list").innerHTML=rows.length?rows.map(r=>{const w=wx[r.date],l=lvOf(r);return `<div class="item"><div class="score${l?"":" z"}">${l}</div><div><b>${esc(nice(r.date))}</b> · ${LV[l]?.[0]??""} · 湿度 ${hum(r)==null?"–":esc(hum(r))+"%"}${w?` · 雨 ${esc(w.rain_mm)}mm`:""}<div class="meta">${esc([[...(r.symptoms||[]),...(r.context||[])].join("、"),pc[r.date]?`照片 ${pc[r.date]} 张`:"",r.note].filter(Boolean).join(" · "))}</div></div><button type="button" data-e="${esc(r.date)}">改</button></div>`}).join(""):`<p class="empty">还没有记录。点上面的过敏程度，再点“保存今天”。</p>`;
   if(!dirty)fill();else header();
 }
 
@@ -352,16 +403,22 @@ $("copy").onclick=async()=>{
   try{await navigator.clipboard.writeText("湿度与过敏记录\n过敏程度：0 无 / 1 轻 / 2 中 / 3 重\n"+t);$("copy").textContent="已复制 ✓"}catch{$("copy").textContent="复制失败"}
   setTimeout(()=>$("copy").textContent="复制给医生",2000);
 };
-$("bk").onclick=()=>give("过敏记录备份-"+today()+".json",JSON.stringify({v:1,days:rows,wx}),"application/json");
+const toData=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)});
+$("bk").onclick=async()=>{$("bkst").textContent="打包中…";
+  const photos=await Promise.all((await allPhotos()).map(async p=>({id:p.id,date:p.date,createdAt:p.createdAt,data:await toData(p.blob)})));
+  await give("过敏记录备份-"+today()+".json",JSON.stringify({v:2,days:rows,wx,photos}),"application/json");$("bkst").textContent=photos.length?`含 ${photos.length} 张照片`:""};
 $("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.days))throw 0;
     const by=Object.fromEntries(rows.map(r=>[r.date,r]));for(const r of d.days)if(r&&typeof r.date==="string")by[r.date]=r;
-    rows=Object.values(by);wx={...(d.wx||{}),...wx};wr(K.days,rows);wr(K.wx,wx);render();$("bkst").textContent=`已恢复 ${d.days.length} 天`}
+    rows=Object.values(by);wx={...(d.wx||{}),...wx};wr(K.days,rows);wr(K.wx,wx);
+    let n=0;for(const p of d.photos||[]){if(typeof p?.data!=="string"||!p.data.startsWith("data:image/"))continue;
+      await putPhoto({id:String(p.id),date:String(p.date),createdAt:p.createdAt,blob:await (await fetch(p.data)).blob()});n++}
+    await counts();render();$("bkst").textContent=`已恢复 ${d.days.length} 天`+(n?`、${n} 张照片`:"")}
   catch{$("bkst").textContent="文件不对，没能恢复"}
   e.target.value="";
 };
 
-render();weather();
+render();weather();counts().then(render);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
   if($("other").hidden&&cur!==today()&&!dirty)go(today());
   const w=wx[today()];if(!w||Date.now()-new Date(w.updatedAt)>3*3600e3)weather()});
