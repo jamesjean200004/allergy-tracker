@@ -1,6 +1,6 @@
 {
-  "name": "湿度过敏记录",
-  "short_name": "过敏记录",
+  "name": "Humidity & Allergy Log",
+  "short_name": "Allergy Log",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

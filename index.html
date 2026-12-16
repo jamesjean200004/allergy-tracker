@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>湿度过敏记录</title>
+<title>Allergy Log</title>
 <meta name="theme-color" content="#12355b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="过敏记录">
+<meta name="apple-mobile-web-app-title" content="Allergy Log">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -63,7 +63,7 @@ input{font:inherit;color:var(--ink)}
 .plain{background:none;border:0;color:var(--soft);font-size:15px;padding:8px 2px;min-height:40px}
 .plain.red{color:var(--red)}
 .plain[hidden],#note[hidden]{display:none}
-.savebar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));padding:8px calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left));background:linear-gradient(transparent,var(--bg) 35%);z-index:4}
+.savebar{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom) - var(--gap,0px));padding:8px calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left));background:linear-gradient(transparent,var(--bg) 35%);z-index:4}
 .savebar button{display:block;width:100%;max-width:692px;margin:0 auto;min-height:52px;border:0;border-radius:16px;background:var(--sea);color:var(--seaInk);font-size:17px;font-weight:700}
 .savebar[hidden]{display:none}
 #v-today{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
@@ -115,13 +115,13 @@ input{font:inherit;color:var(--ink)}
 .nag button{min-height:36px;border:0;border-radius:10px;background:#1a1300;color:#fff;padding:0 12px;font-size:14px}
 .note{font-size:12px;color:var(--soft);text-align:center;margin:18px 0 0}
 /* 底部标签栏 */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:calc(0px - var(--gap,0px));z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;background:none;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px;color:var(--soft);position:relative}
 nav button.on{color:var(--sea);font-weight:700}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav .dot{position:absolute;top:10px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--red)}
 nav .dot[hidden]{display:none}
-.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(16,33,58,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;z-index:20;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom) - var(--gap,0px));transform:translateX(-50%);background:rgba(16,33,58,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;z-index:20;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 /* 照片大图 */
@@ -174,84 +174,84 @@ nav .dot[hidden]{display:none}
 <!-- 今天 -->
 <main class="view" id="v-today">
   <div class="top">
-    <label class="datep"><span id="day">今天</span><input type="date" id="date" aria-label="选日期"></label>
-    <button type="button" class="pill" id="back" hidden>回到今天</button>
+    <label class="datep"><span id="day">Today</span><input type="date" id="date" aria-label="Pick a date"></label>
+    <button type="button" class="pill" id="back" hidden>Today</button>
   </div>
-  <div class="wxc" id="wx"><div class="hum"><b>–</b><span>湿度</span></div><div class="mini"><span>联网获取中…</span></div></div>
+  <div class="wxc" id="wx"><div class="hum"><b>–</b><span>Humidity</span></div><div class="mini"><span>Loading…</span></div></div>
   <form id="f">
-    <div class="panel"><div class="lbl">多痒</div><div class="lv" id="lv"></div></div>
-    <div class="panel"><div class="lbl">哪里</div><div class="chips" id="sym"></div></div>
-    <div class="panel"><div class="lbl">什么时候</div><div class="chips" id="tim"></div></div>
-    <div class="panel"><div class="lbl">用药 <em id="med" hidden></em></div><div class="chips" id="ctx"></div></div>
-    <div class="panel"><div class="lbl">诱因</div><div class="chips" id="trg"></div></div>
-    <div class="panel"><div class="lbl">照片</div><div class="photos" id="phw"><label class="addph" aria-label="拍照或选照片">+<input type="file" id="phin" accept="image/*" multiple hidden></label><div id="ph" style="display:contents"></div></div></div>
-    <button type="button" class="plain" id="noteb">+ 备注</button>
-    <textarea id="note" placeholder="备注" hidden></textarea>
-    <button type="button" class="plain red" id="del" hidden>删除这一天</button>
-    <div class="savebar" id="savebar"><button type="submit" id="save">保存</button></div>
+    <div class="panel"><div class="lbl">Itch</div><div class="lv" id="lv"></div></div>
+    <div class="panel"><div class="lbl">Where</div><div class="chips" id="sym"></div></div>
+    <div class="panel"><div class="lbl">When</div><div class="chips" id="tim"></div></div>
+    <div class="panel"><div class="lbl">Meds <em id="med" hidden></em></div><div class="chips" id="ctx"></div></div>
+    <div class="panel"><div class="lbl">Triggers</div><div class="chips" id="trg"></div></div>
+    <div class="panel"><div class="lbl">Photos</div><div class="photos" id="phw"><label class="addph" aria-label="Take or choose a photo">+<input type="file" id="phin" accept="image/*" multiple hidden></label><div id="ph" style="display:contents"></div></div></div>
+    <button type="button" class="plain" id="noteb">+ Note</button>
+    <textarea id="note" placeholder="Note" hidden></textarea>
+    <button type="button" class="plain red" id="del" hidden>Delete this day</button>
+    <div class="savebar" id="savebar"><button type="submit" id="save">Save</button></div>
   </form>
 </main>
 
 <!-- 趋势 -->
 <main class="view" id="v-trend" hidden>
-  <div class="ttl">趋势<div class="seg" id="rng"><button type="button" data-n="7" class="on">7 天</button><button type="button" data-n="30">30 天</button><button type="button" data-n="90">90 天</button></div></div>
+  <div class="ttl">Trends<div class="seg" id="rng"><button type="button" data-n="7" class="on">7D</button><button type="button" data-n="30">30D</button><button type="button" data-n="90">90D</button></div></div>
   <p class="verdict" id="verdict"></p>
   <div class="stats" id="stats"></div>
   <div class="panel"><div class="week" id="week"></div></div>
-  <div class="panel"><svg id="chart" role="img" aria-label="湿度、降雨、PM2.5 和过敏程度曲线"></svg>
-  <div class="legend"><span><i style="background:var(--sea)"></i>湿度</span><span><i style="background:var(--band)"></i>最低–最高</span><span><i style="background:var(--rain)"></i>雨</span><span><i style="background:var(--aq)"></i>PM2.5</span><span><i style="background:var(--pollen)"></i>痒</span></div></div>
-  <div class="panel"><div class="lbl">湿度 vs 痒</div><div id="bands"></div></div>
-  <div class="panel"><div class="lbl">下雨 · 空气</div><div id="rain"></div></div>
-  <div class="panel"><div class="lbl">诱因</div><div id="trgcmp"></div></div>
+  <div class="panel"><svg id="chart" role="img" aria-label="Humidity, rain, PM2.5 and itch chart"></svg>
+  <div class="legend"><span><i style="background:var(--sea)"></i>Humidity</span><span><i style="background:var(--band)"></i>Min–max</span><span><i style="background:var(--rain)"></i>Rain</span><span><i style="background:var(--aq)"></i>PM2.5</span><span><i style="background:var(--pollen)"></i>Itch</span></div></div>
+  <div class="panel"><div class="lbl">Humidity vs itch</div><div id="bands"></div></div>
+  <div class="panel"><div class="lbl">Rain · air</div><div id="rain"></div></div>
+  <div class="panel"><div class="lbl">Triggers</div><div id="trgcmp"></div></div>
 </main>
 
 <!-- 记录 -->
 <main class="view" id="v-log" hidden>
-  <div class="ttl">记录<small id="cnt"></small></div>
+  <div class="ttl">Log<small id="cnt"></small></div>
   <div class="list" id="list"></div>
 </main>
 
 <!-- 更多 -->
 <main class="view" id="v-more" hidden>
-  <div class="ttl">更多</div>
-  <p class="nag" id="nag" hidden><span id="nagt"></span><button type="button" id="nagbk">备份</button></p>
-  <p class="gl">给医生</p>
+  <div class="ttl">More</div>
+  <p class="nag" id="nag" hidden><span id="nagt"></span><button type="button" id="nagbk">Back up</button></p>
+  <p class="gl">For the doctor</p>
   <div class="group">
-    <button type="button" class="row" id="repbtn">医生报告</button>
-    <button type="button" class="row" id="csv">导出 Excel</button>
-    <button type="button" class="row" id="copy">复制文字</button>
+    <button type="button" class="row" id="repbtn">Doctor report</button>
+    <button type="button" class="row" id="csv">Export Excel</button>
+    <button type="button" class="row" id="copy">Copy as text</button>
   </div>
-  <p class="gl">数据</p>
+  <p class="gl">Data</p>
   <div class="group">
-    <button type="button" class="row" id="bk">备份</button>
-    <label class="row">恢复备份<input type="file" id="rs" accept=".json,application/json" hidden></label>
+    <button type="button" class="row" id="bk">Back up</button>
+    <label class="row">Restore backup<input type="file" id="rs" accept=".json,application/json" hidden></label>
   </div>
-  <p class="gl">位置</p>
+  <p class="gl">Location</p>
   <div class="group">
-    <div class="row nochev">天气地点<span id="locname"></span></div>
-    <button type="button" class="row" id="locnow">更新为当前位置</button>
-    <button type="button" class="row" id="lochome">改回马塔卡纳</button>
+    <div class="row nochev">Weather for<span id="locname"></span></div>
+    <button type="button" class="row" id="locnow">Use current location</button>
+    <button type="button" class="row" id="lochome">Back to Matakana</button>
   </div>
-  <p class="note">天气和 PM2.5 来自 Open-Meteo · 数据只存在这台手机</p>
+  <p class="note">Weather &amp; PM2.5 from Open-Meteo · data stays on this phone</p>
 </main>
 
 <nav id="tabs">
-  <button type="button" data-v="today" class="on"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>今天</button>
-  <button type="button" data-v="trend"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>趋势</button>
-  <button type="button" data-v="log"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>记录</button>
-  <button type="button" data-v="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>更多<i class="dot" id="nagdot" hidden></i></button>
+  <button type="button" data-v="today" class="on"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Today</button>
+  <button type="button" data-v="trend"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>Trends</button>
+  <button type="button" data-v="log"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</button>
+  <button type="button" data-v="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More<i class="dot" id="nagdot" hidden></i></button>
 </nav>
 <div class="toast" id="toast"></div>
 
-<div id="lb" hidden><img id="lbimg" alt="过敏部位照片"><div class="bar"><button type="button" id="lbdel">删除</button><span id="lbcap"></span><button type="button" id="lbx">关闭</button></div></div>
+<div id="lb" hidden><img id="lbimg" alt="Photo"><div class="bar"><button type="button" id="lbdel">Delete</button><span id="lbcap"></span><button type="button" id="lbx">Close</button></div></div>
 <div id="rep" hidden>
 <div class="ctl">
-  <input type="date" id="rfrom" aria-label="开始"> – <input type="date" id="rto" aria-label="结束">
+  <input type="date" id="rfrom" aria-label="From"> – <input type="date" id="rto" aria-label="To">
   <div class="seg" id="rlang"><button type="button" data-l="zh" class="on">中文</button><button type="button" data-l="en">EN</button></div>
-  <label><input type="checkbox" id="rph" checked> 照片</label>
-  <button class="btn" type="button" id="rprint">打印 / PDF</button>
-  <button class="btn alt" type="button" id="rclose">关闭</button>
-  <span class="hint" style="flex-basis:100%">iPhone：打印预览里两指放大 → 分享 → 存成 PDF</span>
+  <label><input type="checkbox" id="rph" checked> Photos</label>
+  <button class="btn" type="button" id="rprint">Print / PDF</button>
+  <button class="btn alt" type="button" id="rclose">Close</button>
+  <span class="hint" style="flex-basis:100%">iPhone: pinch out on the print preview → Share → Save as PDF</span>
 </div>
 <div class="doc" id="repbody"></div>
 </div>
@@ -277,17 +277,30 @@ const lvOf=r=>r.scale===3?r.level:Math.round((r.score??0)*3/10);
 let rows=rd(K.days,[]),wx=rd(K.wx,{}),level=null,sym=new Set(),ctx=new Set(),trg=new Set(),tim=new Set(),dirty=false,cur=today();
 try{navigator.storage?.persist?.()}catch{}
 let tt;const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1800)};
+// 主屏幕 App 里，iOS 有时把底部固定栏放在离屏幕底边还有一段的位置：量出差值往下补
+const fixGap=()=>{const sa=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  const full=innerWidth<innerHeight?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+  const g=sa?Math.min(140,Math.max(0,Math.round(full-innerHeight))):0;document.documentElement.style.setProperty("--gap",g+"px")};
+fixGap();addEventListener("resize",fixGap);addEventListener("orientationchange",()=>setTimeout(fixGap,300));
 let view="today";
 function tab(v){view=v;for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.v===v);
   for(const id of ["today","trend","log","more"])$("v-"+id).hidden=id!==v;
   window.scrollTo(0,0);if(v==="trend")draw()}
 $("tabs").onclick=e=>{const b=e.target.closest("button[data-v]");if(b)tab(b.dataset.v)};
 
-$("lv").innerHTML=LV.map(([n],i)=>`<button type="button" data-v="${i}"><b>${i}</b><span>${n}</span></button>`).join("");
-$("sym").innerHTML=SYM.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
-$("ctx").innerHTML=CTX.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
-$("tim").innerHTML=TIM.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
-$("trg").innerHTML=TRG.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
+const wd=["日","一","二","三","四","五","六"],WK=["SUN","MON","TUE","WED","THU","FRI","SAT"],MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const short=d=>{const[y,m,dd]=d.split("-").map(Number);return `${WK[new Date(y,m-1,dd).getDay()].slice(0,1)+WK[new Date(y,m-1,dd).getDay()].slice(1).toLowerCase()} ${dd} ${MO[m-1]}`};
+// App 界面用的短英文（记录里仍存中文，报告另有正式译法）
+const UI={"眼睛周围":"Eyes","嘴巴周围":"Mouth","脸":"Face","胳膊":"Arms","胸前":"Chest","早上":"Morning","白天":"Day","晚上":"Evening","半夜":"Night",
+  "吃了过敏药":"Antihistamine","抹了 Dermaid":"Dermaid","出汗/天热":"Sweat / heat","运动":"Exercise","辛辣食物":"Spicy food","睡得不好":"Poor sleep","压力大":"Stress",
+  "新护肤品/化妆品":"New skincare","换了洗衣液/沐浴露":"New detergent","吃了海鲜":"Seafood","喝了酒":"Alcohol","马塔卡纳 Matakana":"Matakana"};
+const U=v=>UI[v]??v;
+const LVU=["None","Mild","Mod","Severe"];
+$("lv").innerHTML=LV.map((_,i)=>`<button type="button" data-v="${i}"><b>${i}</b><span>${LVU[i]}</span></button>`).join("");
+$("sym").innerHTML=SYM.map(s=>`<button type="button" data-v="${s}">${esc(U(s))}</button>`).join("");
+$("ctx").innerHTML=CTX.map(s=>`<button type="button" data-v="${s}">${esc(U(s))}</button>`).join("");
+$("tim").innerHTML=TIM.map(s=>`<button type="button" data-v="${s}">${esc(U(s))}</button>`).join("");
+$("trg").innerHTML=TRG.map(s=>`<button type="button" data-v="${s}">${esc(U(s))}</button>`).join("");
 const paint=()=>{
   for(const b of $("lv").children)b.classList.toggle("on",+b.dataset.v===level);
   for(const b of $("sym").children)b.classList.toggle("on",sym.has(b.dataset.v));
@@ -300,44 +313,43 @@ const tog=which=>e=>{const b=e.target.closest("button");if(!b)return;const s=whi
 $("sym").onclick=tog("sym");$("ctx").onclick=tog("ctx");$("trg").onclick=tog("trg");$("tim").onclick=tog("tim");
 $("note").oninput=()=>dirty=true;
 
-const wd=["日","一","二","三","四","五","六"];
 const nice=d=>{const[y,m,dd]=d.split("-").map(Number);return `${m}月${dd}日 星期${wd[new Date(y,m-1,dd).getDay()]}`};
 let wxMsg="";
 function header(){
   const isT=cur===today(),[y,m,dd]=cur.split("-").map(Number);
-  $("day").textContent=isT?"今天":`${m}月${dd}日 周${wd[new Date(y,m-1,dd).getDay()]}`;$("date").value=cur;$("date").max=today();
+  $("day").textContent=isT?"Today":short(cur);$("date").value=cur;$("date").max=today();
   $("back").hidden=isT;
   const w=wx[cur];
-  $("wx").innerHTML=w?`<div class="hum"><b>${esc(w.rh_mean)}%</b><span>湿度</span></div><div class="mini">
-    <span>${esc(w.rh_min)}–${esc(w.rh_max)}%</span><span>${esc(w.temp_mean)}°C</span><span>雨 ${esc(w.rain_mm)} mm</span>${w.pm25!=null?`<span>PM2.5 ${esc(w.pm25)}</span>`:`<span>风 ${esc(w.wind_max)} km/h</span>`}
-    <span class="where">${esc(w.place||HOME.name)}</span></div>`
-    :`<div class="hum"><b>–</b><span>湿度</span></div><div class="mini"><span>${esc(wxMsg||"联网获取中…")}</span></div>`;
+  $("wx").innerHTML=w?`<div class="hum"><b>${esc(w.rh_mean)}%</b><span>Humidity</span></div><div class="mini">
+    <span>${esc(w.rh_min)}–${esc(w.rh_max)}%</span><span>${esc(w.temp_mean)}°C</span><span>Rain ${esc(w.rain_mm)} mm</span>${w.pm25!=null?`<span>PM2.5 ${esc(w.pm25)}</span>`:`<span>Wind ${esc(w.wind_max)} km/h</span>`}
+    <span class="where">${esc(U(w.place||HOME.name))}</span></div>`
+    :`<div class="hum"><b>–</b><span>Humidity</span></div><div class="mini"><span>${esc(wxMsg||"Loading…")}</span></div>`;
 }
 function fill(){
   const r=rows.find(x=>x.date===cur);
   level=r?lvOf(r):null;sym=new Set(r?.symptoms||[]);ctx=new Set(r?.context||[]);trg=new Set(r?.triggers||[]);tim=new Set(r?.times||[]);$("note").value=r?.note??"";
   $("note").hidden=!r?.note;$("noteb").hidden=!!r?.note;
   dirty=false;paint();showPhotos();
-  $("save").textContent=r?"更新":"保存";
-  $("del").hidden=!r&&!pc[cur];$("del").dataset.sure="";$("del").textContent="删除这一天";
+  $("save").textContent=r?"Update":"Save";
+  $("del").hidden=!r&&!pc[cur];$("del").dataset.sure="";$("del").textContent="Delete this day";
   header();
 }
 // 删除某一天（记录 + 当天照片），点两次确认
 $("del").onclick=async()=>{
   const n=pc[cur]||0;
-  if($("del").dataset.sure!=="1"){$("del").dataset.sure="1";$("del").textContent=`再点一次确认删除${n?`（含 ${n} 张照片）`:""}`;return}
+  if($("del").dataset.sure!=="1"){$("del").dataset.sure="1";$("del").textContent=`Tap again to delete${n?` (and ${n} photo${n>1?"s":""})`:""}`;return}
   rows=rows.filter(x=>x.date!==cur);wr(K.days,rows);
   for(const p of await photosOf(cur))await delPhoto(p.id);
-  await counts();dirty=false;render();toast("已删除");
+  await counts();dirty=false;render();toast("Deleted");
 };
 // 距上次吃过敏药（做皮肤点刺测试前要停药，具体天数听医院的）
 const lastMed=()=>rows.filter(r=>(r.context||[]).includes("吃了过敏药")).map(r=>r.date).sort().pop();
 function medLine(){const d=lastMed();$("med").hidden=!d;if(!d)return;
-  const n=dayDiff(d,today());$("med").textContent=n===0?"今天吃了药":`停药 ${n} 天`}
+  const n=dayDiff(d,today());$("med").textContent=n===0?"Taken today":`${n} day${n>1?"s":""} off`}
 // 备份提醒：有 7 天以上记录、超过 30 天没备份
 function nag(){const last=rd(K.bk,null),n=last?dayDiff(last,today()):null;
   const show=rows.length>=7&&(n==null||n>30);$("nag").hidden=!show;$("nagdot").hidden=!show;
-  if(show)$("nagt").textContent=n==null?"还没备份过":`${n} 天没备份了`}
+  if(show)$("nagt").textContent=n==null?"Never backed up":`Last backup ${n} days ago`}
 $("nagbk").onclick=()=>$("bk").click();
 let pinned=false;
 const go=d=>{cur=d||today();pinned=cur!==today();fill()};
@@ -347,10 +359,10 @@ $("noteb").onclick=()=>{$("noteb").hidden=true;$("note").hidden=false;$("note").
 
 $("f").onsubmit=e=>{
   e.preventDefault();
-  if(level==null){toast("先选多痒");return}
+  if(level==null){toast("Pick an itch level first");return}
   const rec={date:cur,level,scale:3,symptoms:[...sym],context:[...ctx],triggers:[...trg],times:[...tim],note:$("note").value.trim(),savedAt:new Date().toISOString()};
   rows=rows.filter(x=>x.date!==cur).concat(rec);wr(K.days,rows);dirty=false;render();
-  toast("已保存 ✓");
+  toast("Saved ✓");
 };
 
 // ---- 照片：存在手机的 IndexedDB 里（压缩到长边 1600px）----
@@ -359,7 +371,7 @@ const PDB=Promise.race([new Promise(r=>setTimeout(()=>r(null),4000)),new Promise
   r.onupgradeneeded=()=>{const st=r.result.createObjectStore("photos",{keyPath:"id"});st.createIndex("date","date")};
   r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}})]);
 const P=req=>new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)});
-async function store(mode){const db=await PDB;if(!db)throw new Error("这个浏览器不能存照片");return db.transaction("photos",mode).objectStore("photos")}
+async function store(mode){const db=await PDB;if(!db)throw new Error("photos not supported here");return db.transaction("photos",mode).objectStore("photos")}
 const photosOf=async d=>{try{return await P((await store("readonly")).index("date").getAll(d))}catch{return[]}};
 const allPhotos=async()=>{try{return await P((await store("readonly")).getAll())}catch{return[]}};
 const putPhoto=async rec=>P((await store("readwrite")).put(rec));
@@ -370,43 +382,43 @@ async function counts(){const c={};try{const st=await store("readonly");await ne
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
     c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-    URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error("压缩失败")),"image/jpeg",.82)};
-  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("读不了这张图"))};im.src=u})}
+    URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error("could not compress")),"image/jpeg",.82)};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("could not read image"))};im.src=u})}
 async function showPhotos(){
   const tok=++phTok,list=(await photosOf(cur)).sort((a,b)=>a.createdAt<b.createdAt?-1:1);if(tok!==phTok)return;
   urls.forEach(u=>URL.revokeObjectURL(u));urls=list.map(p=>URL.createObjectURL(p.blob));shown=list;
-  $("ph").innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}" aria-label="查看照片 ${i+1}"><img src="${urls[i]}" alt=""></button>`).join("");
+  $("ph").innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}" aria-label="Photo ${i+1}"><img src="${urls[i]}" alt=""></button>`).join("");
 }
 $("phin").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
-  toast("保存照片…");
+  toast("Saving…");
   try{for(const f of fs){const blob=await shrink(f);await putPhoto({id:cur+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),date:cur,blob,createdAt:new Date().toISOString()})}
-    await counts();render();showPhotos();toast(`已存 ${fs.length} 张`)}
-  catch(err){toast("没存上："+(err?.message||err))}};
-const openLb=i=>{lbi=i;$("lbimg").src=urls[i];$("lbcap").textContent=`${nice(shown[i].date)} · ${i+1}/${shown.length}`;$("lb").hidden=false};
+    await counts();render();showPhotos();toast(`${fs.length} photo${fs.length>1?"s":""} saved`)}
+  catch(err){toast("Not saved: "+(err?.message||err))}};
+const openLb=i=>{lbi=i;$("lbimg").src=urls[i];$("lbcap").textContent=`${short(shown[i].date)} · ${i+1}/${shown.length}`;$("lb").hidden=false};
 $("ph").onclick=e=>{const b=e.target.closest("button[data-i]");if(b)openLb(+b.dataset.i)};
-$("lbx").onclick=()=>{$("lb").hidden=true;$("lbdel").dataset.sure="";$("lbdel").textContent="删除"};
+$("lbx").onclick=()=>{$("lb").hidden=true;$("lbdel").dataset.sure="";$("lbdel").textContent="Delete"};
 $("lbdel").onclick=async()=>{const p=shown[lbi];if(!p)return;
-  if($("lbdel").dataset.sure!=="1"){$("lbdel").dataset.sure="1";$("lbdel").textContent="确认删除";return}
-  $("lbdel").dataset.sure="";$("lbdel").textContent="删除";await delPhoto(p.id);$("lb").hidden=true;await counts();await showPhotos();render()};
+  if($("lbdel").dataset.sure!=="1"){$("lbdel").dataset.sure="1";$("lbdel").textContent="Tap again";return}
+  $("lbdel").dataset.sure="";$("lbdel").textContent="Delete";await delPhoto(p.id);$("lb").hidden=true;await counts();await showPhotos();render()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("lb").hidden=true});
 
 // ---- 天气：用手机网络直接取 Open-Meteo ----
 // 位置：默认固定马塔卡纳，不会每次弹定位；换城市时手动点“更新为当前位置”
 const where=()=>{const l=rd(K.loc,null);return l&&typeof l.lat==="number"&&l.since?l:{...HOME,since:"2000-01-01"}};
-function locUI(){const n=where().name;$("locname").textContent=n;$("lochome").hidden=n===HOME.name}
-async function setLoc(l){wr(K.loc,{...l,since:today()});locUI();toast("位置："+l.name);await weather()}
+function locUI(){const n=where().name;$("locname").textContent=U(n);$("lochome").hidden=n===HOME.name}
+async function setLoc(l){wr(K.loc,{...l,since:today()});locUI();toast("Location: "+U(l.name));await weather()}
 $("lochome").onclick=()=>setLoc(HOME);
 $("locnow").onclick=()=>{
-  if(!navigator.geolocation){toast("这个浏览器不能定位");return}
-  toast("定位中…");
+  if(!navigator.geolocation){toast("Location not available");return}
+  toast("Locating…");
   navigator.geolocation.getCurrentPosition(async p=>{
     const l={lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2),name:""};
     if(Math.abs(l.lat-HOME.lat)<0.15&&Math.abs(l.lon-HOME.lon)<0.15)return setLoc(HOME);
-    try{const g=await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${l.lat}&longitude=${l.lon}&localityLanguage=zh`)).json();
+    try{const g=await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${l.lat}&longitude=${l.lon}&localityLanguage=en`)).json();
       l.name=[g.city||g.locality,g.countryName].filter(Boolean).join("，")}catch{}
     if(!l.name)l.name=`${l.lat}, ${l.lon}`;
     setLoc(l)},
-    ()=>toast("没拿到位置：请允许定位"),{timeout:10000,maximumAge:600000});
+    ()=>toast("Allow location access and try again"),{timeout:10000,maximumAge:600000});
 };
 async function weather(){
   const loc=where();
@@ -426,7 +438,7 @@ async function weather(){
     try{const a=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+loc.lat+"&longitude="+loc.lon+"&hourly=pm2_5&timezone=auto&past_days="+past+"&forecast_days=1");
       if(a.ok){const h=(await a.json()).hourly,sum={};h.time.forEach((t,i)=>{const v=h.pm2_5[i];if(v==null)return;const d=t.slice(0,10);(sum[d]=sum[d]||[]).push(v)});
         for(const d in sum)if(wx[d]&&wx[d].place===loc.name)wx[d].pm25=Math.round(sum[d].reduce((x,y)=>x+y,0)/sum[d].length*10)/10;wr(K.wx,wx)}}catch{}
-  }catch{wxMsg="没联网，稍后自动补上"}
+  }catch{wxMsg="Offline – will update later"}
   render();
 }
 
@@ -456,9 +468,9 @@ function analysis(rs,L){
 function render(){
   rows.sort((a,b)=>a.date<b.date?1:-1);
   trend();
-  const an=analysis(rows);$("bands").innerHTML=an.bands;$("rain").innerHTML=an.rain;$("trgcmp").innerHTML=an.trgs;
-  $("cnt").textContent=rows.length?rows.length+" 天":"";
-  $("list").innerHTML=rows.length?rows.map(r=>{const l=lvOf(r),[y,m,dd]=r.date.split("-").map(Number);return `<button type="button" class="item" data-e="${esc(r.date)}"><div class="score${l?"":" z"}">${l}</div><div><b>${m}月${dd}日 周${wd[new Date(y,m-1,dd).getDay()]}</b> <small style="color:var(--soft)">${hum(r)==null?"":esc(hum(r))+"%"}${pc[r.date]?" · 照片 "+pc[r.date]:""}</small><div class="meta">${esc([...(r.symptoms||[]),...(r.times||[]),...(r.context||[]),...(r.triggers||[]),r.note].filter(Boolean).join(" · "))||"&nbsp;"}</div></div></button>`}).join(""):`<p class="empty">还没有记录</p>`;
+  const an=analysis(rows,"en");$("bands").innerHTML=an.bands;$("rain").innerHTML=an.rain;$("trgcmp").innerHTML=an.trgs;
+  $("cnt").textContent=rows.length?rows.length+(rows.length>1?" days":" day"):"";
+  $("list").innerHTML=rows.length?rows.map(r=>{const l=lvOf(r),[y,m,dd]=r.date.split("-").map(Number);return `<button type="button" class="item" data-e="${esc(r.date)}"><div class="score${l?"":" z"}">${l}</div><div><b>${short(r.date)}</b> <small style="color:var(--soft)">${hum(r)==null?"":esc(hum(r))+"%"}${pc[r.date]?" · "+pc[r.date]+" photo"+(pc[r.date]>1?"s":""):""}</small><div class="meta">${esc([...(r.symptoms||[]),...(r.times||[]),...(r.context||[]),...(r.triggers||[])].map(U).concat(r.note||[]).filter(Boolean).join(" · "))||"&nbsp;"}</div></div></button>`}).join(""):`<p class="empty">No entries yet</p>`;
   medLine();nag();
   if(!dirty)fill();else header();
 }
@@ -474,35 +486,35 @@ function period(end,n){
     l:avg(r.map(lvOf)),bad:r.filter(x=>lvOf(x)>=2).length,n:r.length,nw:w.length};
 }
 function trend(){
-  const t=today(),A=period(t,N),P=period(shift(t,-N),N),name=N===7?"这周":`这 ${N} 天`,prev=N===7?"上周":`前 ${N} 天`;
+  const t=today(),A=period(t,N),P=period(shift(t,-N),N),name=N===7?"This week":`Last ${N} days`,prev=N===7?"last week":`the ${N} days before`;
   const dh=A.h!=null&&P.h!=null?Math.round(A.h-P.h):null,dl=A.l!=null&&P.l!=null?A.l-P.l:null;
-  const sign=v=>v==null||v===0?"":`<em>${v>0?"↑":"↓"}${Math.abs(v)} 比上段</em>`;
+  const sign=v=>v==null||v===0?"":`<em>${v>0?"↑":"↓"} ${Math.abs(v)}</em>`;
   $("stats").innerHTML=[
-    [A.h==null?"–":Math.round(A.h)+"%","湿度",sign(dh)],
-    [A.rain,"雨天",""],
+    [A.h==null?"–":Math.round(A.h)+"%","Humidity",sign(dh)],
+    [A.rain,"Rain days",""],
     [A.pm==null?"–":A.pm.toFixed(0),"PM2.5",""],
-    [A.l==null?"–":A.l.toFixed(1),"平均痒",sign(dl==null?null:+dl.toFixed(1))]
+    [A.l==null?"–":A.l.toFixed(1),"Avg itch",sign(dl==null?null:+dl.toFixed(1))]
   ].map(([b,s,e])=>`<div class="stat"><b>${b}</b><span>${s}</span>${e}</div>`).join("");
   // 一句话：只在有明显变化时说
   let v="";
   if(A.n&&P.n&&dh!=null&&dl!=null){
-    const wet=dh>=3?`比${prev}潮 ${dh} 个点`:dh<=-3?`比${prev}干 ${-dh} 个点`:`湿度和${prev}差不多`;
-    const itch=dl>=.3?"也更痒了":dl<=-.3?"痒减轻了":"痒的程度差不多";
-    v=`${name}${wet}，${itch}。`;
+    const wet=dh>=3?`${dh} pts more humid than ${prev}`:dh<=-3?`${-dh} pts drier than ${prev}`:`about as humid as ${prev}`;
+    const itch=dl>=.3?"itchier":dl<=-.3?"less itchy":"similar itch";
+    v=`${name}: ${wet}, ${itch}.`;
   }
-  if(A.n&&(A.n<4||(P.n&&P.n<4)))v+=` <span class="hint">记录少，仅供参考</span>`;
+  if(A.n&&(A.n<4||(P.n&&P.n<4)))v+=` <span class="hint">Few entries – rough guide only</span>`;
   $("verdict").innerHTML=v;
   // 最近 7 天小卡片
   const by=Object.fromEntries(rows.map(r=>[r.date,r]));
   $("week").innerHTML=Array.from({length:7},(_,i)=>shift(t,i-6)).map(d=>{const w=wx[d],r=by[d],[y,m,dd]=d.split("-").map(Number);
     const a=w?Math.max(0,Math.min(1,(w.rh_mean-50)/45)):0;
-    return `<div class="wd" style="background:${w?`rgba(18,53,91,${(.06+a*.34).toFixed(2)})`:"var(--card)"}">${d===t?"今天":"周"+wd[new Date(y,m-1,dd).getDay()]}
-      <b>${w?esc(w.rh_mean)+"%":"–"}</b><div class="r">${w&&w.rain_mm>=1?"雨"+esc(Math.round(w.rain_mm)):""}</div>
+    return `<div class="wd" style="background:${w?`rgba(18,53,91,${(.06+a*.34).toFixed(2)})`:"var(--card)"}">${d===t?"TODAY":WK[new Date(y,m-1,dd).getDay()]}
+      <b>${w?esc(w.rh_mean)+"%":"–"}</b><div class="r">${w&&w.rain_mm>=1?esc(Math.round(w.rain_mm))+"mm":""}</div>
       <span class="lvl${r?"":" n"}">${r?lvOf(r):"·"}</span></div>`}).join("");
   draw(A.days);
 }
 
-function draw(days,svg,Wfix,L){const E=L==="en";
+function draw(days,svg,Wfix,L){const E=Wfix?L==="en":true;
   days=days||Array.from({length:N},(_,i)=>shift(today(),i-N+1));
   svg=svg||$("chart");const W=Wfix||svg.clientWidth||320,H=400,p={l:34,r:12,t:16,b:24},n=days.length;
   const by=Object.fromEntries(rows.map(r=>[r.date,r]));
@@ -510,7 +522,7 @@ function draw(days,svg,Wfix,L){const E=L==="en";
   // 上：湿度 + 降雨；下：过敏程度
   const h1t=p.t,h1=150,hPt=h1t+h1+30,hP=60,h2t=hPt+hP+30,h2=H-p.b-h2t;
   const yH=v=>h1t+h1-((v-30)/70)*h1, yL=v=>h2t+h2-(v/3)*h2;
-  let g=`<text x="${p.l}" y="${h1t-4}" font-size="12" fill="var(--soft)">${E?"Relative humidity %":"湿度 %"}</text>`;
+  let g=`<text x="${p.l}" y="${h1t-4}" font-size="12" fill="var(--soft)">${!Wfix?"Humidity %":E?"Relative humidity %":"湿度 %"}</text>`;
   for(const v of [40,60,80,100])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yH(v)}" y2="${yH(v)}" stroke="var(--line)"${v===80?' stroke-dasharray="4 4"':""}/><text x="${p.l-6}" y="${yH(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   // 降雨柱（贴在湿度图底部，最高 20mm 封顶）
   days.forEach((d,i)=>{const w=wx[d];if(w&&w.rain_mm>0){const hh=Math.min(w.rain_mm,20)/20*h1*.35;g+=`<rect x="${x(i)-bw*.3}" y="${h1t+h1-hh}" width="${bw*.6}" height="${hh}" fill="var(--rain)" opacity=".55" rx="1.5"/>`}});
@@ -525,19 +537,19 @@ function draw(days,svg,Wfix,L){const E=L==="en";
   }
   // PM2.5（虚线 = 世卫 24 小时建议值 15）
   const pmv=days.map(d=>wx[d]?.pm25).filter(v=>v!=null),pmMax=Math.max(25,...pmv),yP=v=>hPt+hP-(v/pmMax)*hP;
-  g+=`<text x="${p.l}" y="${hPt-6}" font-size="12" fill="var(--soft)">${E?"PM2.5 µg/m³ (dashed 15 = WHO 24-h guideline)":Wfix?"PM2.5 µg/m³（虚线 15 = 世卫建议上限）":"PM2.5"}</text>`;
+  g+=`<text x="${p.l}" y="${hPt-6}" font-size="12" fill="var(--soft)">${!Wfix?"PM2.5 (dashed = WHO limit)":E?"PM2.5 µg/m³ (dashed 15 = WHO 24-h guideline)":"PM2.5 µg/m³（虚线 15 = 世卫建议上限）"}</text>`;
   for(const v of [0,15])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yP(v)}" y2="${yP(v)}" stroke="var(--line)"${v?' stroke-dasharray="4 4"':""}/><text x="${p.l-6}" y="${yP(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   let pseg=[];const flush=()=>{if(pseg.length>1)g+=`<polyline points="${pseg.join(" ")}" fill="none" stroke="var(--aq)" stroke-width="2" stroke-linejoin="round"/>`;else if(pseg.length){const[cx,cy]=pseg[0].split(",");g+=`<circle cx="${cx}" cy="${cy}" r="2.5" fill="var(--aq)"/>`}pseg=[]};
   days.forEach((d,i)=>{const v=wx[d]?.pm25;if(v==null)flush();else pseg.push(`${x(i)},${yP(v)}`)});flush();
   // 过敏程度
-  g+=`<text x="${p.l}" y="${h2t-6}" font-size="12" fill="var(--soft)">${E?"Itch severity 0–3":Wfix?"过敏程度 0–3":"痒 0–3"}</text>`;
+  g+=`<text x="${p.l}" y="${h2t-6}" font-size="12" fill="var(--soft)">${!Wfix?"Itch 0–3":E?"Itch severity 0–3":"过敏程度 0–3"}</text>`;
   for(const v of [0,1,2,3])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yL(v)}" y2="${yL(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${yL(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   days.forEach((d,i)=>{const r=by[d];if(!r)return;const l=lvOf(r),hh=Math.max(l,.08);
     g+=`<rect x="${x(i)-bw*.32}" y="${yL(hh)}" width="${bw*.64}" height="${yL(0)-yL(hh)}" rx="2" fill="var(--pollen)"/>`});
   // 日期标签
   const step=n<=10?1:n<=45?7:15;
   days.forEach((d,i)=>{if((n-1-i)%step===0){const[y,m,dd]=d.split("-").map(Number);
-    g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--soft)">${n<=7?(E?WD_EN:wd.map(x=>"周"+x))[new Date(y,m-1,dd).getDay()]:E?dd+"/"+m:m+"/"+dd}</text>`}});
+    g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--soft)">${n<=7?(!Wfix?WK:E?WD_EN:wd.map(x=>"周"+x))[new Date(y,m-1,dd).getDay()]:E?dd+"/"+m:m+"/"+dd}</text>`}});
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;
 }
 $("list").onclick=e=>{const b=e.target.closest("button[data-e]");if(!b)return;dirty=false;go(b.dataset.e);tab("today")};
@@ -557,13 +569,12 @@ $("copy").onclick=async()=>{
     return E?`${r.date}  itch ${l}/3 (${lv})  humidity ${hum(r)??"–"}%${w?"  rain "+w.rain_mm+"mm":""}  ${j(r.symptoms)}${(r.times||[]).length?"  worst: "+j(r.times):""}${(r.context||[]).length?"  ("+j(r.context)+")":""}${(r.triggers||[]).length?"  triggers: "+j(r.triggers):""}${r.note?"  note: "+r.note:""}`
       :`${r.date}  过敏${l}/3（${lv}）  湿度${hum(r)??"–"}%${w?"  雨"+w.rain_mm+"mm":""}  ${j(r.symptoms)}${(r.times||[]).length?"  最痒："+j(r.times):""}${(r.context||[]).length?"（"+j(r.context)+"）":""}${(r.triggers||[]).length?"  诱因："+j(r.triggers):""}${r.note?"  "+r.note:""}`}).join("\n");
   const head=E?"Humidity & allergy log\nItch severity: 0 none / 1 mild / 2 moderate / 3 severe\n":"湿度与过敏记录\n过敏程度：0 无 / 1 轻 / 2 中 / 3 重\n";
-  try{await navigator.clipboard.writeText(head+t);$("copy").textContent=E?"Copied ✓":"已复制 ✓"}catch{$("copy").textContent="复制失败"}
-  setTimeout(()=>$("copy").textContent="复制文字",1800);
+  try{await navigator.clipboard.writeText(head+t);toast("Copied ✓")}catch{toast("Copy failed")}
 };
 const toData=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)});
-$("bk").onclick=async()=>{toast("打包中…");
+$("bk").onclick=async()=>{toast("Preparing…");
   const photos=await Promise.all((await allPhotos()).map(async p=>({id:p.id,date:p.date,createdAt:p.createdAt,data:await toData(p.blob)})));
-  const ok=await give("过敏记录备份-"+today()+".json",JSON.stringify({v:2,days:rows,wx,photos}),"application/json");
+  const ok=await give("allergy-backup-"+today()+".json",JSON.stringify({v:2,days:rows,wx,photos}),"application/json");
   if(ok!==false){wr(K.bk,today());nag()}};
 $("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.days))throw 0;
@@ -571,8 +582,8 @@ $("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;
     rows=Object.values(by);wx={...(d.wx||{}),...wx};wr(K.days,rows);wr(K.wx,wx);
     let n=0;for(const p of d.photos||[]){if(typeof p?.data!=="string"||!p.data.startsWith("data:image/"))continue;
       await putPhoto({id:String(p.id),date:String(p.date),createdAt:p.createdAt,blob:await (await fetch(p.data)).blob()});n++}
-    await counts();render();toast(`已恢复 ${d.days.length} 天`+(n?`、${n} 张照片`:""))}
-  catch{toast("文件不对，没能恢复")}
+    await counts();render();toast(`Restored ${d.days.length} days`+(n?`, ${n} photos`:""))}
+  catch{toast("Not a valid backup file")}
   e.target.value="";
 };
 
@@ -656,9 +667,9 @@ function csvText(L){const E=L==="en",q=v=>'"'+String(v??"").replace(/"/g,'""')+'
   return "﻿"+head+"\n"+asc().map(r=>{const w=wx[r.date]||{},l=lvOf(r);
     return [r.date,l,(E?LV_EN:LV)[l]?.[0],j(r.symptoms),j(r.times),j(r.context),w.rh_mean??r.humidity,w.rh_min,w.rh_max,w.temp_mean,w.rain_mm,w.wind_max,w.pm25,j(r.triggers),V(w.place,L),r.note,pc[r.date]||0].map(q).join(",")}).join("\n")}
 $("csv").onclick=async()=>{
-  const L=RL,E=L==="en",btn=$("csv"),old=btn.textContent;btn.disabled=true;btn.textContent=E?"Preparing…":"生成中…";
+  const L=RL,E=L==="en",btn=$("csv"),old=btn.textContent;btn.disabled=true;btn.textContent="Preparing…";
   try{
-    let XL;try{XL=await loadXL()}catch{await give((E?"allergy-log-":"湿度过敏记录-")+today()+".csv",csvText(L),"text/csv");toast(E?"Offline: CSV without photos":"没联网：导出了不含照片的 CSV");return}
+    let XL;try{XL=await loadXL()}catch{await give((E?"allergy-log-":"湿度过敏记录-")+today()+".csv",csvText(L),"text/csv");toast("Offline: exported CSV without photos");return}
     const all=await allPhotos(),byDay={};for(const p of all)(byDay[p.date]=byDay[p.date]||[]).push(p);
     for(const d in byDay)byDay[d].sort((a,b)=>a.createdAt<b.createdAt?-1:1);
     const MAXP=4,j=a=>(a||[]).map(v=>V(v,L)).join(E?", ":"、");
@@ -685,7 +696,7 @@ $("csv").onclick=async()=>{
     const buf=await wb.xlsx.writeBuffer();
     await give((E?"allergy-log-":"湿度过敏记录-")+today()+".xlsx",buf,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     btn.textContent=old;
-  }catch(err){toast((E?"Export failed: ":"导出失败：")+(err?.message||err))}
+  }catch(err){toast("Export failed: "+(err?.message||err))}
   finally{btn.disabled=false;setTimeout(()=>{if(btn.textContent!==old)btn.textContent=old},4000)}
 };
 locUI();render();weather();counts().then(render);
