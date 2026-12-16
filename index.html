@@ -21,6 +21,8 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0a131e;--panel:#132235;--ink:#e8eef6;--soft:#8fa2ba;--sea:#2a5f96;--card:#1b2d44;--line:#24384f;--band:#2a4566;--rain:#4b90c8;--aq:#a98be0;--red:#fb923c}}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior-y:none}
+/* iOS 主屏幕 App：页面高度少算了状态栏那一截，底部会空一条 */
+@media (display-mode: standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -232,7 +234,7 @@ nav .dot[hidden]{display:none}
     <button type="button" class="row" id="locnow">Use current location</button>
     <button type="button" class="row" id="lochome">Back to Matakana</button>
   </div>
-  <p class="note">Weather &amp; PM2.5 from Open-Meteo · data stays on this phone</p>
+  <p class="note">Weather &amp; PM2.5 from Open-Meteo · data stays on this phone · v12</p>
 </main>
 
 <nav id="tabs">
@@ -281,7 +283,7 @@ let tt;const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("show"
 const fixGap=()=>{const sa=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
   const full=innerWidth<innerHeight?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
   const g=sa?Math.min(140,Math.max(0,Math.round(full-innerHeight))):0;document.documentElement.style.setProperty("--gap",g+"px")};
-fixGap();addEventListener("resize",fixGap);addEventListener("orientationchange",()=>setTimeout(fixGap,300));
+fixGap();addEventListener("resize",fixGap);addEventListener("load",()=>{fixGap();setTimeout(fixGap,500)});addEventListener("orientationchange",()=>setTimeout(fixGap,300));
 let view="today";
 function tab(v){view=v;for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.v===v);
   for(const id of ["today","trend","log","more"])$("v-"+id).hidden=id!==v;
@@ -703,7 +705,15 @@ locUI();render();weather();counts().then(render);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
   if(!pinned&&cur!==today()&&!dirty)go(today());
   const w=wx[today()];if(!w||Date.now()-new Date(w.updatedAt)>3*3600e3)weather()});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{})})}).catch(()=>{});
+  // 有新版本时自动换上（正在填写时不打断，下次切回来再换）
+  let had=!!navigator.serviceWorker.controller,swap=false;
+  const reload=()=>{if(!dirty){location.reload()}else swap=true};
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had)reload();had=true});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&swap&&!dirty)location.reload()});
+}
 }
 </script>
 </body>
