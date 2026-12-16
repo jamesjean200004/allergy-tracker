@@ -132,6 +132,17 @@ h3{font-size:16px;margin:18px 0 4px}
   .doc tr,.doc .kv,.doc svg{break-inside:avoid}
   @page{margin:14mm}
 }
+.nag{background:var(--pollen);color:#1a1300;border-radius:14px;padding:10px 14px;margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
+.nag[hidden]{display:none}
+.nag button{min-height:40px;border:0;border-radius:10px;background:#1a1300;color:#fff;padding:0 14px;font:inherit;font-size:14px;cursor:pointer}
+.med{font-size:14px;color:var(--soft);margin-top:8px}
+.med b{color:var(--ink)}
+.danger{color:#c2410c!important}
+#locp{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#locp[hidden]{display:none}
+#locp button,.wxlink{min-height:40px;border-radius:10px;border:1.5px solid rgba(255,255,255,.45);background:none;color:var(--seaInk);padding:0 12px;font:inherit;font-size:14px;cursor:pointer}
+.wxlink{border:0;text-decoration:underline;padding:0;min-height:32px;opacity:.85}
+#locst{font-size:13px;opacity:.85}
 footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px;color:var(--soft);text-align:center}
 </style>
 </head>
@@ -140,10 +151,12 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
 <p class="day" id="day">今天</p>
 <h1>今天痒不痒？</h1>
 <div class="wx" id="wx"><div class="big"><b>–</b><span>正在联网取湿度…</span></div></div>
-<p class="wxnote" id="wxnote"></p>
+<p class="wxnote"><span id="wxnote"></span> <button type="button" class="wxlink" id="locbtn">换位置</button></p>
+<div id="locp" hidden><button type="button" id="locnow">更新为当前位置</button><button type="button" id="lochome">改回马塔卡纳</button><span id="locst"></span></div>
 </div></header>
 
 <section><div class="wrap">
+<p class="nag" id="nag" hidden><span id="nagt"></span><button type="button" id="nagbk">现在备份</button></p>
 <form class="form" id="f">
   <div>
     <span class="lbl">今天的过敏程度</span>
@@ -151,7 +164,8 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
     <div id="lvdesc"></div>
   </div>
   <div><span class="lbl">哪里痒 <span class="hint">可多选</span></span><div class="chips" id="sym"></div></div>
-  <div><span class="lbl">用药</span><div class="chips" id="ctx"></div></div>
+  <div><span class="lbl">什么时候最痒 <span class="hint">可多选</span></span><div class="chips" id="tim"></div></div>
+  <div><span class="lbl">用药</span><div class="chips" id="ctx"></div><div class="med" id="med"></div></div>
   <div><span class="lbl">可能的诱因 <span class="hint">今天有的就点，没有就跳过</span></span><div class="chips" id="trg"></div></div>
   <div><span class="lbl">照片 <span class="hint">拍下痒的地方，只存在这台手机里</span></span>
     <div class="photos" id="ph"></div>
@@ -159,7 +173,7 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
     <span id="phst" class="hint"></span></div>
   <div><label class="lbl" for="note">备注 <span class="hint">可不填</span></label><textarea id="note" placeholder="例如：晚上最痒，换了新沐浴露…"></textarea></div>
   <div class="actions"><button class="btn" type="submit" id="save">保存今天</button><span id="status"></span></div>
-  <div class="actions"><button type="button" class="link" id="pick">补记 / 修改其他日期</button>
+  <div class="actions"><button type="button" class="link" id="pick">补记 / 修改其他日期</button><button type="button" class="link danger" id="del" hidden>删除这一天的记录</button>
   <span id="other" hidden><input type="date" id="date" aria-label="日期" style="width:auto"><button type="button" class="link" id="back">回到今天</button></span></div>
 </form>
 </div></section>
@@ -218,8 +232,9 @@ const LV=[["无","不痒，没感觉"],["轻","偶尔有点痒，不太在意"],
 const SYM=["眼睛周围","嘴巴周围","脸","胳膊","胸前"];
 const CTX=["吃了过敏药","抹了 Dermaid"];
 const TRG=["出汗/天热","运动","新护肤品/化妆品","换了洗衣液/沐浴露","吃了海鲜","喝了酒","辛辣食物","睡得不好","压力大"];
+const TIM=["早上","白天","晚上","半夜"];
 const HOME={lat:-36.35,lon:174.72,name:"马塔卡纳 Matakana"};
-const K={days:"allergy-days-v1",wx:"allergy-wx-v1",loc:"allergy-loc-v1",rlang:"allergy-rlang-v1"};
+const K={days:"allergy-days-v1",wx:"allergy-wx-v1",loc:"allergy-loc-v1",rlang:"allergy-rlang-v1",bk:"allergy-lastbackup-v1"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ymd=t=>t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
@@ -229,12 +244,13 @@ const dayDiff=(a,b)=>{const p=s=>{const[y,m,d]=s.split("-").map(Number);return n
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const lvOf=r=>r.scale===3?r.level:Math.round((r.score??0)*3/10);
-let rows=rd(K.days,[]),wx=rd(K.wx,{}),level=null,sym=new Set(),ctx=new Set(),trg=new Set(),dirty=false,cur=today();
+let rows=rd(K.days,[]),wx=rd(K.wx,{}),level=null,sym=new Set(),ctx=new Set(),trg=new Set(),tim=new Set(),dirty=false,cur=today();
 try{navigator.storage?.persist?.()}catch{}
 
 $("lv").innerHTML=LV.map(([n],i)=>`<button type="button" data-v="${i}"><b>${i}</b><span>${n}</span></button>`).join("");
 $("sym").innerHTML=SYM.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
 $("ctx").innerHTML=CTX.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
+$("tim").innerHTML=TIM.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
 $("trg").innerHTML=TRG.map(s=>`<button type="button" data-v="${s}">${s}</button>`).join("");
 const paint=()=>{
   for(const b of $("lv").children)b.classList.toggle("on",+b.dataset.v===level);
@@ -242,10 +258,11 @@ const paint=()=>{
   for(const b of $("sym").children)b.classList.toggle("on",sym.has(b.dataset.v));
   for(const b of $("ctx").children)b.classList.toggle("on",ctx.has(b.dataset.v));
   for(const b of $("trg").children)b.classList.toggle("on",trg.has(b.dataset.v));
+  for(const b of $("tim").children)b.classList.toggle("on",tim.has(b.dataset.v));
 };
 $("lv").onclick=e=>{const b=e.target.closest("button");if(b){level=+b.dataset.v;dirty=true;paint()}};
-const tog=which=>e=>{const b=e.target.closest("button");if(!b)return;const s=which==="sym"?sym:which==="trg"?trg:ctx,v=b.dataset.v;s.has(v)?s.delete(v):s.add(v);dirty=true;paint()};
-$("sym").onclick=tog("sym");$("ctx").onclick=tog("ctx");$("trg").onclick=tog("trg");
+const tog=which=>e=>{const b=e.target.closest("button");if(!b)return;const s=which==="sym"?sym:which==="trg"?trg:which==="tim"?tim:ctx,v=b.dataset.v;s.has(v)?s.delete(v):s.add(v);dirty=true;paint()};
+$("sym").onclick=tog("sym");$("ctx").onclick=tog("ctx");$("trg").onclick=tog("trg");$("tim").onclick=tog("tim");
 $("note").oninput=()=>dirty=true;
 
 const wd=["日","一","二","三","四","五","六"];
@@ -267,11 +284,29 @@ function header(){
 }
 function fill(){
   const r=rows.find(x=>x.date===cur);
-  level=r?lvOf(r):null;sym=new Set(r?.symptoms||[]);ctx=new Set(r?.context||[]);trg=new Set(r?.triggers||[]);$("note").value=r?.note??"";
+  level=r?lvOf(r):null;sym=new Set(r?.symptoms||[]);ctx=new Set(r?.context||[]);trg=new Set(r?.triggers||[]);tim=new Set(r?.times||[]);$("note").value=r?.note??"";
   dirty=false;paint();$("phst").textContent="";showPhotos();
   $("save").textContent=cur===today()?(r?"更新今天":"保存今天"):(r?"更新这一天":"保存这一天");
+  $("del").hidden=!r&&!pc[cur];$("del").dataset.sure="";$("del").textContent="删除这一天的记录";
   header();
 }
+// 删除某一天（记录 + 当天照片），点两次确认
+$("del").onclick=async()=>{
+  const n=pc[cur]||0;
+  if($("del").dataset.sure!=="1"){$("del").dataset.sure="1";$("del").textContent=`再点一次：删除 ${nice(cur)} 的记录${n?`和 ${n} 张照片`:""}`;return}
+  rows=rows.filter(x=>x.date!==cur);wr(K.days,rows);
+  for(const p of await photosOf(cur))await delPhoto(p.id);
+  await counts();dirty=false;render();$("status").textContent="已删除";
+};
+// 距上次吃过敏药（做皮肤点刺测试前要停药，具体天数听医院的）
+const lastMed=()=>rows.filter(r=>(r.context||[]).includes("吃了过敏药")).map(r=>r.date).sort().pop();
+function medLine(){const d=lastMed();if(!d){$("med").textContent="";return}
+  const n=dayDiff(d,today());$("med").innerHTML=n===0?`今天吃了过敏药。`:`距上次吃过敏药已经 <b>${n} 天</b>（${esc(nice(d))}）。做皮肤点刺测试前通常要停药几天，具体以医院要求为准。`}
+// 备份提醒：有 7 天以上记录、超过 30 天没备份
+function nag(){const last=rd(K.bk,null),n=last?dayDiff(last,today()):null;
+  const show=rows.length>=7&&(n==null||n>30);$("nag").hidden=!show;
+  if(show)$("nagt").textContent=n==null?`你已经记了 ${rows.length} 天，还没备份过。记录只存在这台手机里。`:`已经 ${n} 天没备份了。`}
+$("nagbk").onclick=()=>$("bk").click();
 const go=d=>{cur=d||today();fill()};
 $("pick").onclick=()=>{$("other").hidden=false;$("date").value=cur;$("date").max=today();$("date").focus()};
 $("date").onchange=()=>$("date").value&&go($("date").value);
@@ -280,7 +315,7 @@ $("back").onclick=()=>{$("other").hidden=true;go(today())};
 $("f").onsubmit=e=>{
   e.preventDefault();
   if(level==null){$("status").textContent="先点一个过敏程度（0–3）";return}
-  const rec={date:cur,level,scale:3,symptoms:[...sym],context:[...ctx],triggers:[...trg],note:$("note").value.trim(),savedAt:new Date().toISOString()};
+  const rec={date:cur,level,scale:3,symptoms:[...sym],context:[...ctx],triggers:[...trg],times:[...tim],note:$("note").value.trim(),savedAt:new Date().toISOString()};
   rows=rows.filter(x=>x.date!==cur).concat(rec);wr(K.days,rows);dirty=false;render();
   $("status").textContent="已保存 ✓";
 };
@@ -322,17 +357,25 @@ $("lbdel").onclick=async()=>{const p=shown[lbi];if(!p)return;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("lb").hidden=true});
 
 // ---- 天气：用手机网络直接取 Open-Meteo ----
-function where(){
-  const saved=rd(K.loc,null);
-  return new Promise(res=>{
-    if(!navigator.geolocation)return res(saved||HOME);
-    navigator.geolocation.getCurrentPosition(p=>{const l={lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2),name:"当前位置"};
-      if(Math.abs(l.lat-HOME.lat)<0.15&&Math.abs(l.lon-HOME.lon)<0.15)l.name=HOME.name;wr(K.loc,l);res(l)},
-      ()=>res(saved||HOME),{timeout:8000,maximumAge:6*3600e3});
-  });
-}
+// 位置：默认固定马塔卡纳，不会每次弹定位；换城市时手动点“更新为当前位置”
+const where=()=>{const l=rd(K.loc,null);return l&&typeof l.lat==="number"&&l.since?l:{...HOME,since:"2000-01-01"}};
+$("locbtn").onclick=()=>{$("locp").hidden=!$("locp").hidden;$("lochome").hidden=where().name===HOME.name;$("locst").textContent=""};
+async function setLoc(l){wr(K.loc,{...l,since:today()});$("locp").hidden=true;$("locbtn").textContent="换位置";await weather()}
+$("lochome").onclick=()=>setLoc(HOME);
+$("locnow").onclick=()=>{
+  if(!navigator.geolocation){$("locst").textContent="这个浏览器不能定位";return}
+  $("locst").textContent="定位中…";
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const l={lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2),name:""};
+    if(Math.abs(l.lat-HOME.lat)<0.15&&Math.abs(l.lon-HOME.lon)<0.15)return setLoc(HOME);
+    try{const g=await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${l.lat}&longitude=${l.lon}&localityLanguage=zh`)).json();
+      l.name=[g.city||g.locality,g.countryName].filter(Boolean).join("，")}catch{}
+    if(!l.name)l.name=`${l.lat}, ${l.lon}`;
+    setLoc(l)},
+    ()=>{$("locst").textContent="没拿到位置：请在手机设置里允许定位"},{timeout:10000,maximumAge:600000});
+};
 async function weather(){
-  const loc=await where();
+  const loc=where();
   const known=Object.keys(wx).sort(),last=known[known.length-1];
   const past=known.length<85?92:Math.min(92,Math.max(7,dayDiff(last,today())+2));
   const url="https://api.open-meteo.com/v1/forecast?latitude="+loc.lat+"&longitude="+loc.lon+
@@ -340,14 +383,15 @@ async function weather(){
   try{
     const r=await fetch(url);if(!r.ok)throw new Error(r.status);
     const d=(await r.json()).daily,now=new Date().toISOString();
-    d.time.forEach((day,i)=>{if(d.relative_humidity_2m_mean[i]==null)return;
+    const mine=day=>!wx[day]||day>=loc.since||wx[day].place===loc.name;
+    d.time.forEach((day,i)=>{if(d.relative_humidity_2m_mean[i]==null||!mine(day))return;
       wx[day]={date:day,rh_mean:Math.round(d.relative_humidity_2m_mean[i]),rh_min:Math.round(d.relative_humidity_2m_min[i]),rh_max:Math.round(d.relative_humidity_2m_max[i]),
         temp_mean:Math.round(d.temperature_2m_mean[i]*10)/10,rain_mm:Math.round(d.precipitation_sum[i]*10)/10,wind_max:Math.round(d.wind_speed_10m_max[i]),
         place:loc.name,lat:loc.lat,lon:loc.lon,updatedAt:now}});
     wr(K.wx,wx);wxMsg="";
     try{const a=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+loc.lat+"&longitude="+loc.lon+"&hourly=pm2_5&timezone=auto&past_days="+past+"&forecast_days=1");
       if(a.ok){const h=(await a.json()).hourly,sum={};h.time.forEach((t,i)=>{const v=h.pm2_5[i];if(v==null)return;const d=t.slice(0,10);(sum[d]=sum[d]||[]).push(v)});
-        for(const d in sum)if(wx[d])wx[d].pm25=Math.round(sum[d].reduce((x,y)=>x+y,0)/sum[d].length*10)/10;wr(K.wx,wx)}}catch{}
+        for(const d in sum)if(wx[d]&&wx[d].place===loc.name)wx[d].pm25=Math.round(sum[d].reduce((x,y)=>x+y,0)/sum[d].length*10)/10;wr(K.wx,wx)}}catch{}
   }catch{wxMsg="没联网，有网时打开会自动补上"}
   render();
 }
@@ -358,7 +402,7 @@ const hum=r=>wx[r.date]?.rh_mean??r.humidity??null;
 const EN_V={"眼睛周围":"Around eyes","嘴巴周围":"Around mouth","脸":"Face","胳膊":"Arms","胸前":"Chest",
   "吃了过敏药":"Antihistamine taken","抹了 Dermaid":"Dermaid cream applied",
   "出汗/天热":"Sweating / heat","运动":"Exercise","新护肤品/化妆品":"New skincare / cosmetics","换了洗衣液/沐浴露":"New detergent / body wash",
-  "吃了海鲜":"Seafood","喝了酒":"Alcohol","辛辣食物":"Spicy food","睡得不好":"Poor sleep","压力大":"Stress",
+  "吃了海鲜":"Seafood","喝了酒":"Alcohol","辛辣食物":"Spicy food","睡得不好":"Poor sleep","压力大":"Stress","早上":"Morning","白天":"Daytime","晚上":"Evening","半夜":"Night (wakes from sleep)",
   "马塔卡纳 Matakana":"Matakana, New Zealand","当前位置":"Device location"};
 const LV_EN=[["None","no itch"],["Mild","occasional itch, easy to ignore"],["Moderate","clearly itchy, frequent scratching"],["Severe","disturbs sleep or daily activities"]];
 const V=(v,L)=>L==="en"?(EN_V[v]??v):v;
@@ -379,7 +423,8 @@ function render(){
   rows.sort((a,b)=>a.date<b.date?1:-1);
   trend();
   const an=analysis(rows);$("bands").innerHTML=an.bands;$("rain").innerHTML=an.rain;$("trgcmp").innerHTML=an.trgs;
-  $("list").innerHTML=rows.length?rows.map(r=>{const w=wx[r.date],l=lvOf(r);return `<div class="item"><div class="score${l?"":" z"}">${l}</div><div><b>${esc(nice(r.date))}</b> · ${LV[l]?.[0]??""} · 湿度 ${hum(r)==null?"–":esc(hum(r))+"%"}${w?` · 雨 ${esc(w.rain_mm)}mm`:""}<div class="meta">${esc([[...(r.symptoms||[]),...(r.context||[]),...(r.triggers||[])].join("、"),pc[r.date]?`照片 ${pc[r.date]} 张`:"",r.note].filter(Boolean).join(" · "))}</div></div><button type="button" data-e="${esc(r.date)}">改</button></div>`}).join(""):`<p class="empty">还没有记录。点上面的过敏程度，再点“保存今天”。</p>`;
+  $("list").innerHTML=rows.length?rows.map(r=>{const w=wx[r.date],l=lvOf(r);return `<div class="item"><div class="score${l?"":" z"}">${l}</div><div><b>${esc(nice(r.date))}</b> · ${LV[l]?.[0]??""} · 湿度 ${hum(r)==null?"–":esc(hum(r))+"%"}${w?` · 雨 ${esc(w.rain_mm)}mm`:""}<div class="meta">${esc([[...(r.symptoms||[]),...(r.times||[]),...(r.context||[]),...(r.triggers||[])].join("、"),pc[r.date]?`照片 ${pc[r.date]} 张`:"",r.note].filter(Boolean).join(" · "))}</div></div><button type="button" data-e="${esc(r.date)}">改</button></div>`}).join(""):`<p class="empty">还没有记录。点上面的过敏程度，再点“保存今天”。</p>`;
+  medLine();nag();
   if(!dirty)fill();else header();
 }
 
@@ -410,7 +455,8 @@ function trend(){
     v=`${name}平均湿度 <b>${Math.round(A.h)}%</b>`+(dh!=null?(dh>=3?`，比${prev}<b>潮 ${dh} 个点</b>`:dh<=-3?`，比${prev}干 ${-dh} 个点`:`，和${prev}差不多`):"")+
       `，有 ${A.humid} 天湿度在 80% 以上，下了 ${A.rain} 天雨。`;
     if(A.n){v+=`你的平均过敏程度 <b>${A.l.toFixed(1)}</b>`+(dl!=null?(dl>=.3?`，比${prev}<b>更痒</b>`:dl<=-.3?`，比${prev}轻`:`，和${prev}差不多`):"")+"。";
-      if(dh!=null&&dl!=null&&dh>=3&&dl>=.3)v+=" 天气变潮的同时你也更痒了，这段可以重点跟医生说。";}
+      if(dh!=null&&dl!=null&&dh>=3&&dl>=.3&&A.n>=4&&P.n>=4)v+=" 天气变潮的同时你也更痒了，这段可以重点跟医生说。";
+      if(A.n<4||(dl!=null&&P.n<4))v+=`<br><span class="hint">（${A.n<4?`这段只记了 ${A.n} 天`:`${prev}只记了 ${P.n} 天`}，对比仅供参考，多记几天会更准。）</span>`;}
     else v+="这段时间还没有过敏记录。";
   }else v="还没有天气数据，联网打开后会自动获取。";
   $("verdict").innerHTML=v;
@@ -469,19 +515,24 @@ const ro=new ResizeObserver(()=>draw());ro.observe($("chart"));
 // ---- 导出 / 备份 ----
 async function give(name,text,type){
   const file=new File([text],name,{type});
-  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==="AbortError")return}
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e.name==="AbortError")return false}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 const asc=()=>[...rows].sort((a,b)=>a.date<b.date?-1:1);
 $("copy").onclick=async()=>{
-  const t=asc().map(r=>{const w=wx[r.date],l=lvOf(r);return `${r.date}  过敏${l}/3（${LV[l]?.[0]}）  湿度${hum(r)??"–"}%${w?"  雨"+w.rain_mm+"mm":""}  ${(r.symptoms||[]).join("、")}${(r.context||[]).length?"（"+r.context.join("、")+"）":""}${(r.triggers||[]).length?"  诱因："+r.triggers.join("、"):""}${r.note?"  "+r.note:""}`}).join("\n");
-  try{await navigator.clipboard.writeText("湿度与过敏记录\n过敏程度：0 无 / 1 轻 / 2 中 / 3 重\n"+t);$("copy").textContent="已复制 ✓"}catch{$("copy").textContent="复制失败"}
+  const L=RL,E=L==="en",j=a=>(a||[]).map(v=>V(v,L)).join(E?", ":"、");
+  const t=asc().map(r=>{const w=wx[r.date],l=lvOf(r),lv=(E?LV_EN:LV)[l]?.[0];
+    return E?`${r.date}  itch ${l}/3 (${lv})  humidity ${hum(r)??"–"}%${w?"  rain "+w.rain_mm+"mm":""}  ${j(r.symptoms)}${(r.times||[]).length?"  worst: "+j(r.times):""}${(r.context||[]).length?"  ("+j(r.context)+")":""}${(r.triggers||[]).length?"  triggers: "+j(r.triggers):""}${r.note?"  note: "+r.note:""}`
+      :`${r.date}  过敏${l}/3（${lv}）  湿度${hum(r)??"–"}%${w?"  雨"+w.rain_mm+"mm":""}  ${j(r.symptoms)}${(r.times||[]).length?"  最痒："+j(r.times):""}${(r.context||[]).length?"（"+j(r.context)+"）":""}${(r.triggers||[]).length?"  诱因："+j(r.triggers):""}${r.note?"  "+r.note:""}`}).join("\n");
+  const head=E?"Humidity & allergy log\nItch severity: 0 none / 1 mild / 2 moderate / 3 severe\n":"湿度与过敏记录\n过敏程度：0 无 / 1 轻 / 2 中 / 3 重\n";
+  try{await navigator.clipboard.writeText(head+t);$("copy").textContent=E?"Copied ✓":"已复制 ✓"}catch{$("copy").textContent="复制失败"}
   setTimeout(()=>$("copy").textContent="复制文字",2000);
 };
 const toData=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)});
 $("bk").onclick=async()=>{$("bkst").textContent="打包中…";
   const photos=await Promise.all((await allPhotos()).map(async p=>({id:p.id,date:p.date,createdAt:p.createdAt,data:await toData(p.blob)})));
-  await give("过敏记录备份-"+today()+".json",JSON.stringify({v:2,days:rows,wx,photos}),"application/json");$("bkst").textContent=photos.length?`含 ${photos.length} 张照片`:""};
+  const ok=await give("过敏记录备份-"+today()+".json",JSON.stringify({v:2,days:rows,wx,photos}),"application/json");
+  if(ok!==false){wr(K.bk,today());nag()}$("bkst").textContent=photos.length?`含 ${photos.length} 张照片`:""};
 $("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.days))throw 0;
     const by=Object.fromEntries(rows.map(r=>[r.date,r]));for(const r of d.days)if(r&&typeof r.date==="string")by[r.date]=r;
@@ -510,18 +561,18 @@ async function report(){
   const an=analysis(rs,L);
   const T=E?{title:"Humidity & Allergy Log — Summary for Doctor",range:`${esc(from)} to ${esc(to)} (${days.length} days, ${rs.length} logged)`,where:"Location",made:"Generated",
       k1:"Mean itch severity (0–3)",k2:"Moderate or worse",k3:"Mean humidity",k4:"Rainy days",k5:"Mean PM2.5",days:" days",
-      sym:"Symptoms",main:"Main symptom:",mainV:"itchy skin.",area:"Itchy areas:",med:"Treatment:",trg:"Possible triggers noted:",
+      sym:"Symptoms",main:"Main symptom:",mainV:"itchy skin.",area:"Itchy areas:",when:"Worst time of day:",lastmed:(d,n)=>`Last antihistamine: ${d} (${n} days before this report).`,nomed:"No antihistamine recorded in the log.",med:"Treatment:",trg:"Possible triggers noted:",
       scale:"Itch severity: 0 none · 1 mild (occasional itch) · 2 moderate (clearly itchy, frequent scratching) · 3 severe (disturbs sleep or daily activities)",
       trend:"Trend",hb:"Humidity vs itch severity",oth:"Weather, air quality and triggers",daily:"Daily log",
-      th:["Date","Severity","Areas","Treatment","Triggers","Humidity","Rain mm","PM2.5","Notes"],
+      th:["Date","Severity","Areas","Worst time","Treatment","Triggers","Humidity","Rain mm","PM2.5","Notes"],
       ph:n=>`Photos (${n}, most severe days first)`,sev:"severity",
       foot:"Weather and PM2.5: Open-Meteo, daily means. Self-recorded by the patient for the doctor's reference. Notes are in the patient's own words."}
     :{title:"湿度与过敏记录 · 就诊摘要",range:`${esc(from)} 至 ${esc(to)}（${days.length} 天，记录 ${rs.length} 天）`,where:"地点",made:"生成于",
       k1:"平均过敏程度（0–3）",k2:"中度及以上",k3:"平均湿度",k4:"下雨",k5:"平均 PM2.5",days:" 天",
-      sym:"症状概况",main:"主要症状：",mainV:"皮肤瘙痒。",area:"瘙痒部位：",med:"用药：",trg:"记录到的可能诱因：",
+      sym:"症状概况",main:"主要症状：",mainV:"皮肤瘙痒。",area:"瘙痒部位：",when:"最痒的时段：",lastmed:(d,n)=>`最后一次吃抗过敏药：${d}（距报告生成 ${n} 天）。`,nomed:"记录中没有吃抗过敏药。",med:"用药：",trg:"记录到的可能诱因：",
       scale:"过敏程度：0 无 · 1 轻（偶尔痒）· 2 中（明显痒，经常想抓）· 3 重（影响睡觉或做事）",
       trend:"趋势",hb:"湿度与过敏程度",oth:"天气、空气与诱因",daily:"每日记录",
-      th:["日期","程度","部位","用药","诱因","湿度","雨mm","PM2.5","备注"],
+      th:["日期","程度","部位","时段","用药","诱因","湿度","雨mm","PM2.5","备注"],
       ph:n=>`照片（${n} 张，优先最严重的日子）`,sev:"程度",
       foot:"天气与 PM2.5 数据：Open-Meteo（每日平均）。本记录为个人自记，供医生参考。"};
   const sep=E?" · ":" · ";
@@ -531,14 +582,14 @@ async function report(){
   <div><b>${aH==null?"–":Math.round(aH)+"%"}</b><span>${T.k3}</span></div><div><b>${ws.filter(w=>w.rain_mm>=1).length}${T.days}</b><span>${T.k4}</span></div>
   <div><b>${aP==null?"–":aP.toFixed(1)}</b><span>${T.k5}</span></div></div>
   <h2>${T.sym}</h2>
-  <p><b>${T.main}</b> ${T.mainV}<br><b>${T.area}</b> ${cnt("symptoms")}<br><b>${T.med}</b> ${cnt("context")}<br><b>${T.trg}</b> ${cnt("triggers")}<br>
+  <p><b>${T.main}</b> ${T.mainV}<br><b>${T.area}</b> ${cnt("symptoms")}<br><b>${T.when}</b> ${cnt("times")}<br><b>${T.med}</b> ${cnt("context")}<br>${lastMed()?T.lastmed(esc(lastMed()),dayDiff(lastMed(),today())):T.nomed}<br><b>${T.trg}</b> ${cnt("triggers")}<br>
   <span class="sub">${T.scale}</span></p>
   <h2>${T.trend}</h2><svg id="repchart"></svg>
   <h2>${T.hb}</h2>${an.bands}
   <h2>${T.oth}</h2>${an.rain}${an.trgs}
   <h2>${T.daily}</h2>
   <div class="tw"><table><thead><tr>${T.th.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>
-  ${rs.map(r=>{const w=wx[r.date]||{},l=lvOf(r);return `<tr><td>${esc(r.date.slice(5))}</td><td>${l} ${lvName(l)}</td><td>${join(r.symptoms)}</td><td>${join(r.context)}</td><td>${join(r.triggers)}</td><td>${hum(r)==null?"":esc(hum(r))+"%"}</td><td>${esc(w.rain_mm??"")}</td><td>${esc(w.pm25??"")}</td><td>${esc(r.note||"")}</td></tr>`}).join("")}
+  ${rs.map(r=>{const w=wx[r.date]||{},l=lvOf(r);return `<tr><td>${esc(r.date.slice(5))}</td><td>${l} ${lvName(l)}</td><td>${join(r.symptoms)}</td><td>${join(r.times)}</td><td>${join(r.context)}</td><td>${join(r.triggers)}</td><td>${hum(r)==null?"":esc(hum(r))+"%"}</td><td>${esc(w.rain_mm??"")}</td><td>${esc(w.pm25??"")}</td><td>${esc(r.note||"")}</td></tr>`}).join("")}
   </tbody></table></div>`;
   repUrls.forEach(u=>URL.revokeObjectURL(u));repUrls=[];
   if($("rph").checked){
@@ -568,10 +619,10 @@ function thumb(blob,max=480){return new Promise((res,rej)=>{const u=URL.createOb
     c.toBlob(async b=>b?res({buf:await b.arrayBuffer(),w:c.width,h:c.height}):rej(new Error("thumb")),"image/jpeg",.78)};
   im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"))};im.src=u})}
 function csvText(L){const E=L==="en",q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',j=a=>(a||[]).map(v=>V(v,L)).join(E?", ":"、");
-  const head=E?"Date,Severity (0-3),Level,Itchy areas,Treatment,Mean humidity %,Min humidity %,Max humidity %,Mean temp °C,Rain mm,Max wind km/h,PM2.5,Possible triggers,Location,Notes,Photos"
-    :"日期,过敏程度(0-3),程度,部位,用药,平均湿度%,最低湿度%,最高湿度%,平均气温°C,降雨mm,最大风速km/h,PM2.5,可能的诱因,地点,备注,照片数";
+  const head=E?"Date,Severity (0-3),Level,Itchy areas,Worst time,Treatment,Mean humidity %,Min humidity %,Max humidity %,Mean temp °C,Rain mm,Max wind km/h,PM2.5,Possible triggers,Location,Notes,Photos"
+    :"日期,过敏程度(0-3),程度,部位,最痒时段,用药,平均湿度%,最低湿度%,最高湿度%,平均气温°C,降雨mm,最大风速km/h,PM2.5,可能的诱因,地点,备注,照片数";
   return "﻿"+head+"\n"+asc().map(r=>{const w=wx[r.date]||{},l=lvOf(r);
-    return [r.date,l,(E?LV_EN:LV)[l]?.[0],j(r.symptoms),j(r.context),w.rh_mean??r.humidity,w.rh_min,w.rh_max,w.temp_mean,w.rain_mm,w.wind_max,w.pm25,j(r.triggers),V(w.place,L),r.note,pc[r.date]||0].map(q).join(",")}).join("\n")}
+    return [r.date,l,(E?LV_EN:LV)[l]?.[0],j(r.symptoms),j(r.times),j(r.context),w.rh_mean??r.humidity,w.rh_min,w.rh_max,w.temp_mean,w.rain_mm,w.wind_max,w.pm25,j(r.triggers),V(w.place,L),r.note,pc[r.date]||0].map(q).join(",")}).join("\n")}
 $("csv").onclick=async()=>{
   const L=RL,E=L==="en",btn=$("csv"),old=btn.textContent;btn.disabled=true;btn.textContent=E?"Preparing…":"生成中…";
   try{
@@ -582,8 +633,8 @@ $("csv").onclick=async()=>{
     const days=[...new Set([...rows.map(r=>r.date),...Object.keys(byDay)])].sort();
     const nP=Math.min(MAXP,Math.max(0,...days.map(d=>(byDay[d]||[]).length)));
     const wb=new XL.Workbook(),ws=wb.addWorksheet(E?"Daily log":"每日记录",{views:[{state:"frozen",xSplit:1,ySplit:1}]});
-    const cols=E?[["Date",11],["Severity 0–3",9],["Level",10],["Itchy areas",20],["Treatment",20],["Possible triggers",22],["Mean RH %",9],["Min RH %",8],["Max RH %",8],["Temp °C",8],["Rain mm",8],["Wind km/h",9],["PM2.5",8],["Location",16],["Notes",28]]
-      :[["日期",11],["过敏程度0–3",9],["程度",7],["部位",18],["用药",16],["可能的诱因",20],["平均湿度%",9],["最低湿度%",8],["最高湿度%",8],["气温°C",8],["降雨mm",8],["风速km/h",9],["PM2.5",8],["地点",14],["备注",26]];
+    const cols=E?[["Date",11],["Severity 0–3",9],["Level",10],["Itchy areas",20],["Worst time",14],["Treatment",20],["Possible triggers",22],["Mean RH %",9],["Min RH %",8],["Max RH %",8],["Temp °C",8],["Rain mm",8],["Wind km/h",9],["PM2.5",8],["Location",16],["Notes",28]]
+      :[["日期",11],["过敏程度0–3",9],["程度",7],["部位",18],["最痒时段",12],["用药",16],["可能的诱因",20],["平均湿度%",9],["最低湿度%",8],["最高湿度%",8],["气温°C",8],["降雨mm",8],["风速km/h",9],["PM2.5",8],["地点",14],["备注",26]];
     for(let i=1;i<=nP;i++)cols.push([(E?"Photo ":"照片")+i,20]);
     ws.columns=cols.map(([header,width])=>({header,width}));
     ws.getRow(1).font={bold:true};ws.getRow(1).alignment={vertical:"middle",wrapText:true};
@@ -591,12 +642,12 @@ $("csv").onclick=async()=>{
     for(const d of days){
       const r=by[d],w=wx[d]||{},l=r?lvOf(r):null,ph=byDay[d]||[];
       const extra=ph.length>MAXP?(E?` (+${ph.length-MAXP} more photos in app)`:`（另有 ${ph.length-MAXP} 张照片在 App 里）`):"";
-      const row=ws.addRow([d,l,l==null?"":(E?LV_EN:LV)[l][0],j(r?.symptoms),j(r?.context),j(r?.triggers),w.rh_mean??r?.humidity??null,w.rh_min??null,w.rh_max??null,w.temp_mean??null,w.rain_mm??null,w.wind_max??null,w.pm25??null,V(w.place,L)||"",(r?.note||"")+extra]);
+      const row=ws.addRow([d,l,l==null?"":(E?LV_EN:LV)[l][0],j(r?.symptoms),j(r?.times),j(r?.context),j(r?.triggers),w.rh_mean??r?.humidity??null,w.rh_min??null,w.rh_max??null,w.temp_mean??null,w.rain_mm??null,w.wind_max??null,w.pm25??null,V(w.place,L)||"",(r?.note||"")+extra]);
       row.alignment={vertical:"top",wrapText:true};
       if(ph.length){row.height=PX*0.75+6;
         for(let i=0;i<Math.min(MAXP,ph.length);i++){try{const t=await thumb(ph[i].blob),k=PX/Math.max(t.w,t.h);
           const id=wb.addImage({buffer:t.buf,extension:"jpeg"});
-          ws.addImage(id,{tl:{col:15+i+0.05,row:row.number-1+0.05},ext:{width:Math.round(t.w*k),height:Math.round(t.h*k)},editAs:"oneCell"})}catch{}}}
+          ws.addImage(id,{tl:{col:16+i+0.05,row:row.number-1+0.05},ext:{width:Math.round(t.w*k),height:Math.round(t.h*k)},editAs:"oneCell"})}catch{}}}
     }
     ws.addRow([]);ws.addRow([E?"Severity: 0 none · 1 mild · 2 moderate · 3 severe. Weather & PM2.5: Open-Meteo daily means.":"过敏程度：0 无 · 1 轻 · 2 中 · 3 重。天气与 PM2.5：Open-Meteo 每日平均。"]);
     const buf=await wb.xlsx.writeBuffer();
