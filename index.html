@@ -187,7 +187,7 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
 
 <section><div class="wrap">
 <div class="actions" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">全部记录</h2>
-<span class="actions"><button class="btn small" id="repbtn" type="button">医生报告</button><button class="btn small alt" id="copy" type="button">复制文字</button><button class="btn small alt" id="csv" type="button">导出表格</button></span></div>
+<span class="actions"><button class="btn small" id="repbtn" type="button">医生报告</button><button class="btn small alt" id="copy" type="button">复制文字</button><button class="btn small alt" id="csv" type="button">导出 Excel（含照片）</button></span></div>
 <div class="list" id="list"></div>
 </div></section>
 
@@ -473,9 +473,6 @@ async function give(name,text,type){
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 const asc=()=>[...rows].sort((a,b)=>a.date<b.date?-1:1);
-$("csv").onclick=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  give("湿度过敏记录-"+today()+".csv","﻿日期,过敏程度(0-3),程度,部位,用药,平均湿度%,最低湿度%,最高湿度%,平均气温°C,降雨mm,最大风速km/h,PM2.5,可能的诱因,地点,备注\n"+asc().map(r=>{const w=wx[r.date]||{},l=lvOf(r);
-    return [r.date,l,LV[l]?.[0],(r.symptoms||[]).join("、"),(r.context||[]).join("、"),w.rh_mean??r.humidity,w.rh_min,w.rh_max,w.temp_mean,w.rain_mm,w.wind_max,w.pm25,(r.triggers||[]).join("、"),w.place,r.note].map(q).join(",")}).join("\n"),"text/csv")};
 $("copy").onclick=async()=>{
   const t=asc().map(r=>{const w=wx[r.date],l=lvOf(r);return `${r.date}  过敏${l}/3（${LV[l]?.[0]}）  湿度${hum(r)??"–"}%${w?"  雨"+w.rain_mm+"mm":""}  ${(r.symptoms||[]).join("、")}${(r.context||[]).length?"（"+r.context.join("、")+"）":""}${(r.triggers||[]).length?"  诱因："+r.triggers.join("、"):""}${r.note?"  "+r.note:""}`}).join("\n");
   try{await navigator.clipboard.writeText("湿度与过敏记录\n过敏程度：0 无 / 1 轻 / 2 中 / 3 重\n"+t);$("copy").textContent="已复制 ✓"}catch{$("copy").textContent="复制失败"}
@@ -562,6 +559,52 @@ for(const x of $("rlang").children)x.classList.toggle("on",x.dataset.l===RL);
 $("rclose").onclick=()=>{$("rep").hidden=true};
 $("rprint").onclick=()=>{try{window.print()}catch{}};
 
+// ---- 导出 Excel：每天一行，照片直接嵌在那一行里（语言跟随“医生报告”的选择）----
+const loadXL=()=>window.ExcelJS?Promise.resolve(window.ExcelJS):new Promise((res,rej)=>{const sc=document.createElement("script");
+  sc.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";sc.onload=()=>res(window.ExcelJS);sc.onerror=()=>rej(new Error("load"));document.head.append(sc)});
+function thumb(blob,max=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob),im=new Image();
+  im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    c.toBlob(async b=>b?res({buf:await b.arrayBuffer(),w:c.width,h:c.height}):rej(new Error("thumb")),"image/jpeg",.78)};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"))};im.src=u})}
+function csvText(L){const E=L==="en",q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',j=a=>(a||[]).map(v=>V(v,L)).join(E?", ":"、");
+  const head=E?"Date,Severity (0-3),Level,Itchy areas,Treatment,Mean humidity %,Min humidity %,Max humidity %,Mean temp °C,Rain mm,Max wind km/h,PM2.5,Possible triggers,Location,Notes,Photos"
+    :"日期,过敏程度(0-3),程度,部位,用药,平均湿度%,最低湿度%,最高湿度%,平均气温°C,降雨mm,最大风速km/h,PM2.5,可能的诱因,地点,备注,照片数";
+  return "﻿"+head+"\n"+asc().map(r=>{const w=wx[r.date]||{},l=lvOf(r);
+    return [r.date,l,(E?LV_EN:LV)[l]?.[0],j(r.symptoms),j(r.context),w.rh_mean??r.humidity,w.rh_min,w.rh_max,w.temp_mean,w.rain_mm,w.wind_max,w.pm25,j(r.triggers),V(w.place,L),r.note,pc[r.date]||0].map(q).join(",")}).join("\n")}
+$("csv").onclick=async()=>{
+  const L=RL,E=L==="en",btn=$("csv"),old=btn.textContent;btn.disabled=true;btn.textContent=E?"Preparing…":"生成中…";
+  try{
+    let XL;try{XL=await loadXL()}catch{await give((E?"allergy-log-":"湿度过敏记录-")+today()+".csv",csvText(L),"text/csv");btn.textContent=E?"Offline: CSV without photos":"没联网：已导出不含照片的 CSV";return}
+    const all=await allPhotos(),byDay={};for(const p of all)(byDay[p.date]=byDay[p.date]||[]).push(p);
+    for(const d in byDay)byDay[d].sort((a,b)=>a.createdAt<b.createdAt?-1:1);
+    const MAXP=4,j=a=>(a||[]).map(v=>V(v,L)).join(E?", ":"、");
+    const days=[...new Set([...rows.map(r=>r.date),...Object.keys(byDay)])].sort();
+    const nP=Math.min(MAXP,Math.max(0,...days.map(d=>(byDay[d]||[]).length)));
+    const wb=new XL.Workbook(),ws=wb.addWorksheet(E?"Daily log":"每日记录",{views:[{state:"frozen",xSplit:1,ySplit:1}]});
+    const cols=E?[["Date",11],["Severity 0–3",9],["Level",10],["Itchy areas",20],["Treatment",20],["Possible triggers",22],["Mean RH %",9],["Min RH %",8],["Max RH %",8],["Temp °C",8],["Rain mm",8],["Wind km/h",9],["PM2.5",8],["Location",16],["Notes",28]]
+      :[["日期",11],["过敏程度0–3",9],["程度",7],["部位",18],["用药",16],["可能的诱因",20],["平均湿度%",9],["最低湿度%",8],["最高湿度%",8],["气温°C",8],["降雨mm",8],["风速km/h",9],["PM2.5",8],["地点",14],["备注",26]];
+    for(let i=1;i<=nP;i++)cols.push([(E?"Photo ":"照片")+i,20]);
+    ws.columns=cols.map(([header,width])=>({header,width}));
+    ws.getRow(1).font={bold:true};ws.getRow(1).alignment={vertical:"middle",wrapText:true};
+    const by=Object.fromEntries(rows.map(r=>[r.date,r])),PX=130;
+    for(const d of days){
+      const r=by[d],w=wx[d]||{},l=r?lvOf(r):null,ph=byDay[d]||[];
+      const extra=ph.length>MAXP?(E?` (+${ph.length-MAXP} more photos in app)`:`（另有 ${ph.length-MAXP} 张照片在 App 里）`):"";
+      const row=ws.addRow([d,l,l==null?"":(E?LV_EN:LV)[l][0],j(r?.symptoms),j(r?.context),j(r?.triggers),w.rh_mean??r?.humidity??null,w.rh_min??null,w.rh_max??null,w.temp_mean??null,w.rain_mm??null,w.wind_max??null,w.pm25??null,V(w.place,L)||"",(r?.note||"")+extra]);
+      row.alignment={vertical:"top",wrapText:true};
+      if(ph.length){row.height=PX*0.75+6;
+        for(let i=0;i<Math.min(MAXP,ph.length);i++){try{const t=await thumb(ph[i].blob),k=PX/Math.max(t.w,t.h);
+          const id=wb.addImage({buffer:t.buf,extension:"jpeg"});
+          ws.addImage(id,{tl:{col:15+i+0.05,row:row.number-1+0.05},ext:{width:Math.round(t.w*k),height:Math.round(t.h*k)},editAs:"oneCell"})}catch{}}}
+    }
+    ws.addRow([]);ws.addRow([E?"Severity: 0 none · 1 mild · 2 moderate · 3 severe. Weather & PM2.5: Open-Meteo daily means.":"过敏程度：0 无 · 1 轻 · 2 中 · 3 重。天气与 PM2.5：Open-Meteo 每日平均。"]);
+    const buf=await wb.xlsx.writeBuffer();
+    await give((E?"allergy-log-":"湿度过敏记录-")+today()+".xlsx",buf,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    btn.textContent=old;
+  }catch(err){btn.textContent=(E?"Export failed: ":"导出失败：")+(err?.message||err)}
+  finally{btn.disabled=false;setTimeout(()=>{if(btn.textContent!==old)btn.textContent=old},4000)}
+};
 render();weather();counts().then(render);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
   if($("other").hidden&&cur!==today()&&!dirty)go(today());
