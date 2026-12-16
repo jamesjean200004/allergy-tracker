@@ -113,7 +113,8 @@ h3{font-size:16px;margin:18px 0 4px}
 .doc .kv div{background:var(--card);border-radius:10px;padding:6px 10px}
 .doc .kv b{display:block;font-size:20px}
 .doc .kv span{font-size:12px;color:var(--soft)}
-.doc table{width:100%;border-collapse:collapse;font-size:12.5px}
+.doc .tw{overflow-x:auto}
+.doc table{width:100%;min-width:560px;border-collapse:collapse;font-size:12.5px}
 .doc th,.doc td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
 .doc th{font-weight:600;color:var(--soft)}
 .doc .pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -127,6 +128,7 @@ h3{font-size:16px;margin:18px 0 4px}
   #rep{position:static;overflow:visible;padding:0}
   #rep .ctl{display:none}
   .doc{max-width:none;font-size:11.5px}
+  .doc .tw{overflow:visible}.doc table{min-width:0}
   .doc tr,.doc .kv,.doc svg{break-inside:avoid}
   @page{margin:14mm}
 }
@@ -200,6 +202,7 @@ footer{padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:13px
 <div id="rep" hidden>
 <div class="ctl">
   <label>从 <input type="date" id="rfrom"></label><label>到 <input type="date" id="rto"></label>
+  <div class="seg" id="rlang"><button type="button" data-l="zh" class="on">中文</button><button type="button" data-l="en">English</button></div>
   <label><input type="checkbox" id="rph" checked> 附照片</label>
   <button class="btn small" type="button" id="rprint">打印 / 存成 PDF</button>
   <button class="btn small alt" type="button" id="rclose">关闭</button>
@@ -216,7 +219,7 @@ const SYM=["眼睛周围","嘴巴周围","脸","胳膊","胸前"];
 const CTX=["吃了过敏药","抹了 Dermaid"];
 const TRG=["出汗/天热","运动","新护肤品/化妆品","换了洗衣液/沐浴露","吃了海鲜","喝了酒","辛辣食物","睡得不好","压力大"];
 const HOME={lat:-36.35,lon:174.72,name:"马塔卡纳 Matakana"};
-const K={days:"allergy-days-v1",wx:"allergy-wx-v1",loc:"allergy-loc-v1"};
+const K={days:"allergy-days-v1",wx:"allergy-wx-v1",loc:"allergy-loc-v1",rlang:"allergy-rlang-v1"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ymd=t=>t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
@@ -351,15 +354,25 @@ async function weather(){
 
 const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 const hum=r=>wx[r.date]?.rh_mean??r.humidity??null;
-const bar=(n,g)=>{const a=avg(g.map(lvOf));return `<div class="band"><span>${esc(n)}</span><div class="bar"><div style="width:${a==null?0:a/3*100}%"></div></div><span>${a==null?"<small>无数据</small>":a.toFixed(1)} <small>${g.length}天</small></span></div>`};
-function analysis(rs){
+// 英文版报告用的翻译（记录里存的是中文，只在显示时翻译）
+const EN_V={"眼睛周围":"Around eyes","嘴巴周围":"Around mouth","脸":"Face","胳膊":"Arms","胸前":"Chest",
+  "吃了过敏药":"Antihistamine taken","抹了 Dermaid":"Dermaid cream applied",
+  "出汗/天热":"Sweating / heat","运动":"Exercise","新护肤品/化妆品":"New skincare / cosmetics","换了洗衣液/沐浴露":"New detergent / body wash",
+  "吃了海鲜":"Seafood","喝了酒":"Alcohol","辛辣食物":"Spicy food","睡得不好":"Poor sleep","压力大":"Stress",
+  "马塔卡纳 Matakana":"Matakana, New Zealand","当前位置":"Device location"};
+const LV_EN=[["None","no itch"],["Mild","occasional itch, easy to ignore"],["Moderate","clearly itchy, frequent scratching"],["Severe","disturbs sleep or daily activities"]];
+const V=(v,L)=>L==="en"?(EN_V[v]??v):v;
+const WD_EN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const bar=(n,g,L)=>{const a=avg(g.map(lvOf));return `<div class="band"><span>${esc(n)}</span><div class="bar"><div style="width:${a==null?0:a/3*100}%"></div></div><span>${a==null?`<small>${L==="en"?"no data":"无数据"}</small>`:a.toFixed(1)} <small>${g.length}${L==="en"?" d":"天"}</small></span></div>`};
+function analysis(rs,L){
+  const E=L==="en";
   const B=[["< 60%",0,60],["60–70%",60,70],["70–80%",70,80],["80–90%",80,90],["≥ 90%",90,101]];
   const hv=rs.filter(r=>hum(r)!=null),rv=rs.filter(r=>wx[r.date]),pv=rs.filter(r=>wx[r.date]?.pm25!=null);
-  const bands=hv.length?B.map(([n,lo,hi])=>bar(n,hv.filter(r=>hum(r)>=lo&&hum(r)<hi))).join(""):`<p class="empty">记录几天之后，这里会显示分组对比。</p>`;
-  const rain=rv.length?bar("下雨 ≥1mm",rv.filter(r=>wx[r.date].rain_mm>=1))+bar("不下雨",rv.filter(r=>wx[r.date].rain_mm<1))+
-    (pv.length?bar("PM2.5 ≥ 15",pv.filter(r=>wx[r.date].pm25>=15))+bar("PM2.5 < 15",pv.filter(r=>wx[r.date].pm25<15)):""):`<p class="empty">有天气数据的记录多了以后显示。</p>`;
+  const bands=hv.length?B.map(([n,lo,hi])=>bar(n,hv.filter(r=>hum(r)>=lo&&hum(r)<hi),L)).join(""):`<p class="empty">${E?"Not enough entries yet.":"记录几天之后，这里会显示分组对比。"}</p>`;
+  const rain=rv.length?bar(E?"Rain ≥ 1 mm":"下雨 ≥1mm",rv.filter(r=>wx[r.date].rain_mm>=1),L)+bar(E?"No rain":"不下雨",rv.filter(r=>wx[r.date].rain_mm<1),L)+
+    (pv.length?bar("PM2.5 ≥ 15",pv.filter(r=>wx[r.date].pm25>=15),L)+bar("PM2.5 < 15",pv.filter(r=>wx[r.date].pm25<15),L):""):`<p class="empty">${E?"Not enough entries with weather data yet.":"有天气数据的记录多了以后显示。"}</p>`;
   const used=TRG.map(t=>[t,rs.filter(r=>(r.triggers||[]).includes(t))]).filter(([,g])=>g.length).sort((a,b)=>avg(b[1].map(lvOf))-avg(a[1].map(lvOf)));
-  const trgs=used.length?bar("所有日子",rs)+used.map(([t,g])=>bar(t,g)).join(""):`<p class="empty">点过“可能的诱因”之后，这里会显示对比。</p>`;
+  const trgs=used.length?bar(E?"All days":"所有日子",rs,L)+used.map(([t,g])=>bar(V(t,L),g,L)).join(""):`<p class="empty">${E?"No possible triggers recorded.":"点过“可能的诱因”之后，这里会显示对比。"}</p>`;
   return {bands,rain,trgs};
 }
 function render(){
@@ -411,7 +424,7 @@ function trend(){
   draw(A.days);
 }
 
-function draw(days,svg,Wfix){
+function draw(days,svg,Wfix,L){const E=L==="en";
   days=days||Array.from({length:N},(_,i)=>shift(today(),i-N+1));
   svg=svg||$("chart");const W=Wfix||svg.clientWidth||320,H=400,p={l:34,r:12,t:16,b:24},n=days.length;
   const by=Object.fromEntries(rows.map(r=>[r.date,r]));
@@ -419,7 +432,7 @@ function draw(days,svg,Wfix){
   // 上：湿度 + 降雨；下：过敏程度
   const h1t=p.t,h1=150,hPt=h1t+h1+30,hP=60,h2t=hPt+hP+30,h2=H-p.b-h2t;
   const yH=v=>h1t+h1-((v-30)/70)*h1, yL=v=>h2t+h2-(v/3)*h2;
-  let g=`<text x="${p.l}" y="${h1t-4}" font-size="12" fill="var(--soft)">湿度 %</text>`;
+  let g=`<text x="${p.l}" y="${h1t-4}" font-size="12" fill="var(--soft)">${E?"Relative humidity %":"湿度 %"}</text>`;
   for(const v of [40,60,80,100])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yH(v)}" y2="${yH(v)}" stroke="var(--line)"${v===80?' stroke-dasharray="4 4"':""}/><text x="${p.l-6}" y="${yH(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   // 降雨柱（贴在湿度图底部，最高 20mm 封顶）
   days.forEach((d,i)=>{const w=wx[d];if(w&&w.rain_mm>0){const hh=Math.min(w.rain_mm,20)/20*h1*.35;g+=`<rect x="${x(i)-bw*.3}" y="${h1t+h1-hh}" width="${bw*.6}" height="${hh}" fill="var(--rain)" opacity=".55" rx="1.5"/>`}});
@@ -434,19 +447,19 @@ function draw(days,svg,Wfix){
   }
   // PM2.5（虚线 = 世卫 24 小时建议值 15）
   const pmv=days.map(d=>wx[d]?.pm25).filter(v=>v!=null),pmMax=Math.max(25,...pmv),yP=v=>hPt+hP-(v/pmMax)*hP;
-  g+=`<text x="${p.l}" y="${hPt-6}" font-size="12" fill="var(--soft)">PM2.5 µg/m³（虚线 15 = 世卫建议上限）</text>`;
+  g+=`<text x="${p.l}" y="${hPt-6}" font-size="12" fill="var(--soft)">${E?"PM2.5 µg/m³ (dashed 15 = WHO 24-h guideline)":"PM2.5 µg/m³（虚线 15 = 世卫建议上限）"}</text>`;
   for(const v of [0,15])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yP(v)}" y2="${yP(v)}" stroke="var(--line)"${v?' stroke-dasharray="4 4"':""}/><text x="${p.l-6}" y="${yP(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   let pseg=[];const flush=()=>{if(pseg.length>1)g+=`<polyline points="${pseg.join(" ")}" fill="none" stroke="var(--aq)" stroke-width="2" stroke-linejoin="round"/>`;else if(pseg.length){const[cx,cy]=pseg[0].split(",");g+=`<circle cx="${cx}" cy="${cy}" r="2.5" fill="var(--aq)"/>`}pseg=[]};
   days.forEach((d,i)=>{const v=wx[d]?.pm25;if(v==null)flush();else pseg.push(`${x(i)},${yP(v)}`)});flush();
   // 过敏程度
-  g+=`<text x="${p.l}" y="${h2t-6}" font-size="12" fill="var(--soft)">过敏程度 0–3</text>`;
+  g+=`<text x="${p.l}" y="${h2t-6}" font-size="12" fill="var(--soft)">${E?"Itch severity 0–3":"过敏程度 0–3"}</text>`;
   for(const v of [0,1,2,3])g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yL(v)}" y2="${yL(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${yL(v)+4}" text-anchor="end" font-size="12" fill="var(--soft)">${v}</text>`;
   days.forEach((d,i)=>{const r=by[d];if(!r)return;const l=lvOf(r),hh=Math.max(l,.08);
     g+=`<rect x="${x(i)-bw*.32}" y="${yL(hh)}" width="${bw*.64}" height="${yL(0)-yL(hh)}" rx="2" fill="var(--pollen)"/>`});
   // 日期标签
   const step=n<=10?1:n<=45?7:15;
   days.forEach((d,i)=>{if((n-1-i)%step===0){const[y,m,dd]=d.split("-").map(Number);
-    g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--soft)">${n<=7?"周"+wd[new Date(y,m-1,dd).getDay()]:m+"/"+dd}</text>`}});
+    g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--soft)">${n<=7?(E?WD_EN:wd.map(x=>"周"+x))[new Date(y,m-1,dd).getDay()]:E?dd+"/"+m:m+"/"+dd}</text>`}});
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;
 }
 $("list").onclick=e=>{const b=e.target.closest("button[data-e]");if(!b)return;const d=b.dataset.e;$("other").hidden=d===today();$("date").value=d;dirty=false;go(d);window.scrollTo({top:0,behavior:"smooth"})};
@@ -483,44 +496,69 @@ $("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   e.target.value="";
 };
 
-// ---- 医生报告 ----
-let repUrls=[];
+// ---- 医生报告（中文 / English）----
+let repUrls=[],RL=rd(K.rlang,"zh")==="en"?"en":"zh";
 async function report(){
-  const from=$("rfrom").value,to=$("rto").value;if(!from||!to||from>to){$("repbody").innerHTML='<p class="empty">请选好开始和结束日期。</p>';return}
+  const L=RL,E=L==="en",from=$("rfrom").value,to=$("rto").value;
+  document.querySelector("#repbody").lang=E?"en":"zh-CN";
+  if(!from||!to||from>to){$("repbody").innerHTML=`<p class="empty">${E?"Please choose a start and end date.":"请选好开始和结束日期。"}</p>`;return}
   const days=Array.from({length:dayDiff(from,to)+1},(_,i)=>shift(from,i));
   const rs=rows.filter(r=>r.date>=from&&r.date<=to).sort((a,b)=>a.date<b.date?-1:1);
-  const ws=days.map(d=>wx[d]).filter(Boolean),places=[...new Set(ws.map(w=>w.place).filter(Boolean))];
-  const cnt=key=>{const c={};rs.forEach(r=>(r[key]||[]).forEach(v=>c[v]=(c[v]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} ${v} 天`).join("、")||"无"};
+  const ws=days.map(d=>wx[d]).filter(Boolean),places=[...new Set(ws.map(w=>V(w.place,L)).filter(Boolean))];
+  const lvName=l=>(E?LV_EN:LV)[l]?.[0]??"";
+  const cnt=key=>{const c={};rs.forEach(r=>(r[key]||[]).forEach(v=>c[v]=(c[v]||0)+1));
+    return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(V(k,L))} ${E?`(${v} d)`:v+" 天"}`).join(E?", ":"、")||(E?"none":"无")};
+  const join=a=>esc((a||[]).map(v=>V(v,L)).join(E?", ":"、"));
   const aL=avg(rs.map(lvOf)),aH=avg(ws.map(w=>w.rh_mean)),aP=avg(ws.filter(w=>w.pm25!=null).map(w=>w.pm25));
-  const an=analysis(rs);
-  let html=`<h1>湿度与过敏记录 · 就诊摘要</h1>
-  <p class="sub">${esc(from)} 至 ${esc(to)}（${days.length} 天，记录 ${rs.length} 天）${places.length?" · 地点："+esc(places.join("、")):""} · 生成于 ${esc(today())}</p>
-  <div class="kv"><div><b>${aL==null?"–":aL.toFixed(1)}</b><span>平均过敏程度（0–3）</span></div><div><b>${rs.filter(r=>lvOf(r)>=2).length} 天</b><span>中度及以上</span></div>
-  <div><b>${aH==null?"–":Math.round(aH)+"%"}</b><span>平均湿度</span></div><div><b>${ws.filter(w=>w.rain_mm>=1).length} 天</b><span>下雨</span></div>
-  <div><b>${aP==null?"–":aP.toFixed(1)}</b><span>平均 PM2.5</span></div></div>
-  <h2>症状概况</h2>
-  <p><b>主要症状：</b>皮肤瘙痒。<br><b>瘙痒部位：</b>${cnt("symptoms")}<br><b>用药：</b>${cnt("context")}<br><b>记录到的可能诱因：</b>${cnt("triggers")}<br>
-  <span class="sub">过敏程度：0 无 · 1 轻（偶尔痒）· 2 中（明显痒，经常想抓）· 3 重（影响睡觉或做事）</span></p>
-  <h2>趋势</h2><svg id="repchart"></svg>
-  <h2>湿度与过敏程度</h2>${an.bands}
-  <h2>天气、空气与诱因</h2>${an.rain}${an.trgs}
-  <h2>每日记录</h2>
-  <table><thead><tr><th>日期</th><th>程度</th><th>部位</th><th>用药</th><th>诱因</th><th>湿度</th><th>雨mm</th><th>PM2.5</th><th>备注</th></tr></thead><tbody>
-  ${rs.map(r=>{const w=wx[r.date]||{},l=lvOf(r);return `<tr><td>${esc(r.date.slice(5))}</td><td>${l} ${LV[l]?.[0]??""}</td><td>${esc((r.symptoms||[]).join("、"))}</td><td>${esc((r.context||[]).join("、"))}</td><td>${esc((r.triggers||[]).join("、"))}</td><td>${hum(r)==null?"":esc(hum(r))+"%"}</td><td>${esc(w.rain_mm??"")}</td><td>${esc(w.pm25??"")}</td><td>${esc(r.note||"")}</td></tr>`}).join("")}
-  </tbody></table>`;
+  const an=analysis(rs,L);
+  const T=E?{title:"Humidity & Allergy Log — Summary for Doctor",range:`${esc(from)} to ${esc(to)} (${days.length} days, ${rs.length} logged)`,where:"Location",made:"Generated",
+      k1:"Mean itch severity (0–3)",k2:"Moderate or worse",k3:"Mean humidity",k4:"Rainy days",k5:"Mean PM2.5",days:" days",
+      sym:"Symptoms",main:"Main symptom:",mainV:"itchy skin.",area:"Itchy areas:",med:"Treatment:",trg:"Possible triggers noted:",
+      scale:"Itch severity: 0 none · 1 mild (occasional itch) · 2 moderate (clearly itchy, frequent scratching) · 3 severe (disturbs sleep or daily activities)",
+      trend:"Trend",hb:"Humidity vs itch severity",oth:"Weather, air quality and triggers",daily:"Daily log",
+      th:["Date","Severity","Areas","Treatment","Triggers","Humidity","Rain mm","PM2.5","Notes"],
+      ph:n=>`Photos (${n}, most severe days first)`,sev:"severity",
+      foot:"Weather and PM2.5: Open-Meteo, daily means. Self-recorded by the patient for the doctor's reference. Notes are in the patient's own words."}
+    :{title:"湿度与过敏记录 · 就诊摘要",range:`${esc(from)} 至 ${esc(to)}（${days.length} 天，记录 ${rs.length} 天）`,where:"地点",made:"生成于",
+      k1:"平均过敏程度（0–3）",k2:"中度及以上",k3:"平均湿度",k4:"下雨",k5:"平均 PM2.5",days:" 天",
+      sym:"症状概况",main:"主要症状：",mainV:"皮肤瘙痒。",area:"瘙痒部位：",med:"用药：",trg:"记录到的可能诱因：",
+      scale:"过敏程度：0 无 · 1 轻（偶尔痒）· 2 中（明显痒，经常想抓）· 3 重（影响睡觉或做事）",
+      trend:"趋势",hb:"湿度与过敏程度",oth:"天气、空气与诱因",daily:"每日记录",
+      th:["日期","程度","部位","用药","诱因","湿度","雨mm","PM2.5","备注"],
+      ph:n=>`照片（${n} 张，优先最严重的日子）`,sev:"程度",
+      foot:"天气与 PM2.5 数据：Open-Meteo（每日平均）。本记录为个人自记，供医生参考。"};
+  const sep=E?" · ":" · ";
+  let html=`<h1>${T.title}</h1>
+  <p class="sub">${T.range}${places.length?sep+T.where+(E?": ":"：")+esc(places.join(E?"; ":"、")):""}${sep}${T.made}${E?" ":" "}${esc(today())}</p>
+  <div class="kv"><div><b>${aL==null?"–":aL.toFixed(1)}</b><span>${T.k1}</span></div><div><b>${rs.filter(r=>lvOf(r)>=2).length}${T.days}</b><span>${T.k2}</span></div>
+  <div><b>${aH==null?"–":Math.round(aH)+"%"}</b><span>${T.k3}</span></div><div><b>${ws.filter(w=>w.rain_mm>=1).length}${T.days}</b><span>${T.k4}</span></div>
+  <div><b>${aP==null?"–":aP.toFixed(1)}</b><span>${T.k5}</span></div></div>
+  <h2>${T.sym}</h2>
+  <p><b>${T.main}</b> ${T.mainV}<br><b>${T.area}</b> ${cnt("symptoms")}<br><b>${T.med}</b> ${cnt("context")}<br><b>${T.trg}</b> ${cnt("triggers")}<br>
+  <span class="sub">${T.scale}</span></p>
+  <h2>${T.trend}</h2><svg id="repchart"></svg>
+  <h2>${T.hb}</h2>${an.bands}
+  <h2>${T.oth}</h2>${an.rain}${an.trgs}
+  <h2>${T.daily}</h2>
+  <div class="tw"><table><thead><tr>${T.th.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>
+  ${rs.map(r=>{const w=wx[r.date]||{},l=lvOf(r);return `<tr><td>${esc(r.date.slice(5))}</td><td>${l} ${lvName(l)}</td><td>${join(r.symptoms)}</td><td>${join(r.context)}</td><td>${join(r.triggers)}</td><td>${hum(r)==null?"":esc(hum(r))+"%"}</td><td>${esc(w.rain_mm??"")}</td><td>${esc(w.pm25??"")}</td><td>${esc(r.note||"")}</td></tr>`}).join("")}
+  </tbody></table></div>`;
   repUrls.forEach(u=>URL.revokeObjectURL(u));repUrls=[];
   if($("rph").checked){
     const lv=Object.fromEntries(rs.map(r=>[r.date,lvOf(r)]));
     const ph=(await allPhotos()).filter(p=>p.date>=from&&p.date<=to).sort((a,b)=>(lv[b.date]??-1)-(lv[a.date]??-1)||(a.date<b.date?-1:1)).slice(0,12).sort((a,b)=>a.date<b.date?-1:1);
+    if(L!==RL)return;
     if(ph.length){repUrls=ph.map(p=>URL.createObjectURL(p.blob));
-      html+=`<h2>照片（${ph.length} 张，优先最严重的日子）</h2><div class="pg">${ph.map((p,i)=>`<figure><img src="${repUrls[i]}" alt=""><figcaption>${esc(p.date)}${lv[p.date]!=null?" · 程度 "+lv[p.date]:""}</figcaption></figure>`).join("")}</div>`}
+      html+=`<h2>${T.ph(ph.length)}</h2><div class="pg">${ph.map((p,i)=>`<figure><img src="${repUrls[i]}" alt=""><figcaption>${esc(p.date)}${lv[p.date]!=null?sep+T.sev+" "+lv[p.date]:""}</figcaption></figure>`).join("")}</div>`}
   }
-  html+=`<p class="sub" style="margin-top:16px">天气与 PM2.5 数据：Open-Meteo（每日平均）。本记录为个人自记，供医生参考。</p>`;
+  html+=`<p class="sub" style="margin-top:16px">${T.foot}</p>`;
   $("repbody").innerHTML=html;
-  draw(days,$("repchart"),720);
+  draw(days,$("repchart"),720,L);
 }
 $("repbtn").onclick=()=>{const t=today();$("rto").value=t;$("rto").max=t;$("rfrom").value=shift(t,-29);$("rep").hidden=false;window.scrollTo(0,0);report()};
 $("rfrom").onchange=$("rto").onchange=$("rph").onchange=report;
+$("rlang").onclick=e=>{const b=e.target.closest("button");if(!b)return;RL=b.dataset.l;wr(K.rlang,RL);for(const x of $("rlang").children)x.classList.toggle("on",x===b);report()};
+for(const x of $("rlang").children)x.classList.toggle("on",x.dataset.l===RL);
 $("rclose").onclick=()=>{$("rep").hidden=true};
 $("rprint").onclick=()=>{try{window.print()}catch{}};
 
